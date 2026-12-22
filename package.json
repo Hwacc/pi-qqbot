@@ -4,7 +4,7 @@
 	"type": "module",
 	"description": "Local fork of pi-qqbot (Magpie): QQ interaction cards/approval prompts, headless MCP/codemode loading, proactive triggers and Windows service support.",
 	"scripts": {
-		"build": "tsc -p tsconfig.build.json",
+		"build": "node ./node_modules/typescript/bin/tsc -p tsconfig.build.json",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"verify": "npm run typecheck && npm test && npm run build",
