@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import {
 	type AgentSession,
@@ -6,9 +7,13 @@ import {
 	SessionManager,
 	SettingsManager,
 	createAgentSession,
+	createCodemodeExtension,
+	createMcpExtension,
+	createToolSearchExtension,
 	getAgentDir,
 } from "@earendil-works/pi-coding-agent";
 import type { Config } from "./config.ts";
+import { qqInteractions } from "./qq-interactions.ts";
 import { createWatchdog, type Watchdog } from "./watchdog.ts";
 import type { AgentBackend, AgentEvent, ImageAttachment } from "./types.ts";
 
@@ -19,14 +24,24 @@ export function createAgentFactory(config: Config, log: Logger) {
 	const sessionDir = join(config.stateDir, "sessions");
 	mkdirSync(sessionDir, { recursive: true });
 
-	return async (_key: string, sessionFile: string | undefined): Promise<AgentBackend> => {
+	return async (key: string, sessionFile: string | undefined): Promise<AgentBackend> => {
 		const settingsManager = SettingsManager.create(config.cwd);
+		const agentDir = getAgentDir();
 		const resourceLoader = new DefaultResourceLoader({
 			cwd: config.cwd,
-			agentDir: getAgentDir(),
+			agentDir,
 			settingsManager,
-			// 只跑本项目的内联扩展：宿主目录里给终端界面写的扩展在无界面进程里会报 ctx 失效
+			// local patch: headless QQ sessions need MCP + codemode + safety/permission + subagents.
+			// TUI-only extensions (todo/ask/plan/schedule) stay disabled in the daemon.
 			noExtensions: true,
+			additionalExtensionPaths: [
+				join(agentDir, "npm/node_modules/pi-subagents/bundle/index.js"),
+				join(agentDir, "npm/node_modules/@gotgenes/pi-permission-system/src/index.ts"),
+				join(agentDir, "npm/node_modules/pi-doc-reader/index.ts"),
+				join(agentDir, "npm/node_modules/@nothumanwork/pi-create-document/index.ts"),
+				join(homedir(), ".config/magpie/library/plugins/pi-permission-guard/extensions/allow-benign-floor.ts"),
+			],
+			extensionFactories: [createCodemodeExtension(), createToolSearchExtension(), createMcpExtension()],
 		});
 		// 只要自己传 resourceLoader，createAgentSession 就不会替你加载资源；不显式 reload 会导致技能、提示模板为空
 		await resourceLoader.reload();
@@ -37,6 +52,8 @@ export function createAgentFactory(config: Config, log: Logger) {
 			settingsManager,
 			resourceLoader,
 		});
+		// 审批/提问等交互走 QQ：把拓展的 uiContext 绑到 QQ 交互 broker 上
+		await session.bindExtensions({ uiContext: qqInteractions.createUiContext(key, log) });
 
 		if (config.thinking) session.setThinkingLevel(config.thinking);
 		if (config.model) {

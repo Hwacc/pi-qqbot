@@ -40,19 +40,30 @@ export interface SinkOptions {
 	stickers?: readonly Sticker[];
 }
 
-export function createSink(bot: BotLike, target: ReplyTarget, options: SinkOptions): Sink {
+/** sink 带可更新的回复目标：同一 peer 的 turn 跨轮复用时，回复要跟到最新一条触发消息上。 */
+export interface TargetableSink extends Sink {
+	setTarget(target: ReplyTarget): void;
+}
+
+export function createSink(bot: BotLike, target: ReplyTarget, options: SinkOptions): TargetableSink {
 	return options.streaming ? new StreamSink(bot, target) : new TextSink(bot, target, options);
 }
 
 /** 私聊：QQ 的 stream_messages 只在私聊可用，边生成边刷新同一条消息。 */
-class StreamSink implements Sink {
-	private readonly stream: StreamLike;
+class StreamSink implements TargetableSink {
+	private stream: StreamLike;
 
 	constructor(
 		private readonly bot: BotLike,
-		private readonly target: ReplyTarget,
+		private target: ReplyTarget,
 	) {
 		this.stream = bot.openStream({ target, throttleMs: STREAM_THROTTLE_MS });
+	}
+
+	setTarget(target: ReplyTarget): void {
+		if (target === this.target) return;
+		this.target = target;
+		this.stream = this.bot.openStream({ target, throttleMs: STREAM_THROTTLE_MS });
 	}
 
 	update(text: string): void {
@@ -75,15 +86,19 @@ class StreamSink implements Sink {
 }
 
 /** 群聊与非流式场景：按上限切分或按段落分条后逐条发送。 */
-class TextSink implements Sink {
+class TextSink implements TargetableSink {
 	private readonly limit: number;
 
 	constructor(
 		private readonly bot: BotLike,
-		private readonly target: ReplyTarget,
+		private target: ReplyTarget,
 		private readonly options: SinkOptions,
 	) {
 		this.limit = options.limit ?? TEXT_LIMIT;
+	}
+
+	setTarget(target: ReplyTarget): void {
+		this.target = target;
 	}
 
 	update(): void {}

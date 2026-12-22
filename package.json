@@ -1,8 +1,8 @@
 {
-	"name": "pi-qqbot",
-	"version": "0.2.0",
+	"name": "pi-qqbot-magpie",
+	"version": "0.2.0-magpie.2",
 	"type": "module",
-	"description": "把 pi agent 接入 QQ 私聊与群聊的桥接服务（含后台服务与身份库）",
+	"description": "Local fork of pi-qqbot (Magpie): QQ interaction cards/approval prompts, headless MCP/codemode loading, proactive triggers and Windows service support.",
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"typecheck": "tsc --noEmit",
@@ -11,11 +11,12 @@
 		"prepublishOnly": "npm run verify",
 		"service": "node --import tsx src/cli.ts",
 		"start": "node --import tsx src/main.ts",
-		"dev": "node --watch --import tsx src/main.ts"
+		"dev": "node --watch --import tsx src/main.ts",
+		"prepack": "npm run build"
 	},
 	"dependencies": {
 		"@earendil-works/pi-coding-agent": "^1.6.1",
-		"@tencent-connect/qqbot-nodejs": "^1.0.6"
+		"@tencent-connect/qqbot-nodejs": "^1.1.0"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.11",
@@ -47,7 +48,9 @@
 		"pi-qqbot.example.json",
 		"README.md",
 		"LICENSE",
-		"CHANGELOG.md"
+		"CHANGELOG.md",
+		"FORK-NOTES.md",
+		"windows"
 	],
 	"engines": {
 		"node": ">=22"
@@ -58,10 +61,10 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/ReachForStar/pi-qqbot.git"
+		"url": "git+https://github.com/Hwacc/pi-qqbot.git"
 	},
-	"homepage": "https://github.com/ReachForStar/pi-qqbot#readme",
+	"homepage": "https://github.com/Hwacc/pi-qqbot#readme",
 	"bugs": {
-		"url": "https://github.com/ReachForStar/pi-qqbot/issues"
+		"url": "https://github.com/Hwacc/pi-qqbot/issues"
 	}
 }

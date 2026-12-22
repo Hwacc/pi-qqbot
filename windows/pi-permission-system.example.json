@@ -1,0 +1,44 @@
+{
+  "promptTimeoutMs": 3600000,
+  "authorizerChain": ["allow-benign-floor"],
+  "shellTools": {
+    "powershell": { "commandArgument": "command" }
+  },
+  "permission": {
+    "*": "allow",
+    "path": {
+      "*": "allow",
+      "*.env": "ask",
+      "*.env.*": "ask",
+      "*.env.example": "allow",
+      "~/.ssh/*": "ask",
+      "~/.aws/*": "ask"
+    },
+    "bash": {
+      "*": "ask",
+      "sudo *": "ask",
+      "wsl *": "ask",
+      "cmd /c *": "ask",
+      "powershell *": "ask",
+      "pwsh *": "ask",
+      "iex *": "ask",
+      "Invoke-Expression *": "ask",
+      "invoke-expression *": "ask",
+      "Format-Volume*": "deny",
+      "format-volume*": "deny",
+      "rm -rf /": "deny",
+      "rm -rf ~": "deny",
+      "Remove-Item Env:*": "allow",
+      "remove-item env:*": "allow",
+      "Remove-Item Variable:*": "allow",
+      "remove-item variable:*": "allow",
+      "Remove-Item Function:*": "allow",
+      "remove-item function:*": "allow",
+      "Remove-Item *,*": "ask",
+      "remove-item *,*": "ask",
+      "git restore --staged *": "allow",
+      "git push --force-with-lease*": "allow"
+    },
+    "external_directory": "allow"
+  }
+}

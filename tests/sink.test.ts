@@ -128,6 +128,24 @@ describe("createSink", () => {
 		expect(bot.images).toEqual(["/stickers/开心.png"]);
 	});
 
+	it("setTarget 让复用的 sink 跟到新的触发消息", async () => {
+		const bot = new RecordingBot();
+		const sink = createSink(bot, { ...target, msgId: "MSG1" }, { streaming: false, markdown: true });
+		await sink.finish("第一条");
+		sink.setTarget({ ...target, msgId: "MSG2" });
+		await sink.finish("第二条");
+		expect(bot.sentTargets.map((item) => item.msgId)).toEqual(["MSG1", "MSG2"]);
+	});
+
+	it("流式 sink 换目标会为新消息重开一条流", async () => {
+		const bot = new RecordingBot();
+		const sink = createSink(bot, { ...target, msgId: "MSG1" }, { streaming: true, markdown: false });
+		sink.setTarget({ ...target, msgId: "MSG2" });
+		await sink.finish("正文");
+		expect(bot.streams).toHaveLength(2);
+		expect(bot.streams[1].updates).toEqual(["正文"]);
+	});
+
 	it("提示行始终用纯文本发送（即使开了 markdown）", async () => {
 		const bot = new RecordingBot();
 		const sink = createSink(bot, target, { streaming: false, markdown: true, limit: 10 });

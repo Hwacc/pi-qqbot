@@ -1,0 +1,26 @@
+# pi-qqbot-magpie (Hwacc/pi-qqbot fork)
+
+Source-level fork of `pi-qqbot` v0.2.0 (MIT, github.com/ReachForStar/pi-qqbot), maintained on top of upstream `main`.
+
+- Repo: https://github.com/Hwacc/pi-qqbot (package name `pi-qqbot-magpie`, not published to npm)
+- Upstream: `git remote add upstream https://github.com/ReachForStar/pi-qqbot.git`
+- Build/test: `npm install && npm run verify` (`typecheck` + `vitest` + `tsc` build to `dist/`)
+- Install locally: `npm pack` → `npm install -g ./pi-qqbot-magpie-*.tgz --prefix ~/.local`
+
+## Changes over upstream (all in `src/`)
+
+- `src/agent.ts`: headless QQ sessions explicitly load built-in MCP/codemode/tool_search plus `@gotgenes/pi-permission-system`, `pi-subagents`, `pi-doc-reader`, `@nothumanwork/pi-create-document` and Magpie's `pi-permission-guard` link; calls `session.bindExtensions({ uiContext })` so extension prompts reach QQ.
+- `src/qq-interactions.ts` (new): generic QQ interaction broker — Markdown cards, inline keyboard callbacks (`action.type = 1`), approval prompts, delay/snooze, custom delay, generic `sendCard`, text fallback.
+- `src/gateway.ts`: QQ Markdown + button support, `interaction` event handling (`qqcmd:` commands, `qqappr:` approvals with stale-callback notice and logging), proactive trigger directory (`stateDir/proactive/*.json`), card replies from commands, `dropTurn` on `/new`/`/resume`/eviction, and turn subscriptions that stay attached to the backend for its whole life (so replies after a watchdog abort or after queued follow-ups still get delivered); sink target is refreshed per message.
+- `src/commands.ts`: `/help`, `/status`, `/sessions` return interactive cards with buttons (text fallback kept).
+- `src/sink.ts`: `TargetableSink.setTarget` (streaming reopens the stream on a new target).
+- `src/binder.ts`: per-run tool tally resets after `settled` so a reused binder starts each round from zero.
+- `src/main.ts`: idle-session sweep also drops the peer's turn.
+- `src/service/pid.ts`: Windows support — `processIdentity` uses `process.kill(pid, 0)` + CIM (`Get-CimInstance Win32_Process`) instead of POSIX `ps`, so `status`/`stop`/`restart` and the single-instance lock work on Windows. `isRecordedProcessAlive` tolerates an empty current command line.
+- `windows/`: Windows wrapper/config/permission templates and a Task Scheduler helper (hidden window, runs on battery); `store-secret.ps1` stores the AppSecret DPAPI-encrypted for the current user, `run-qqbot.ps1` reads it when `QQBOT_SECRET` is unset. Still untested on a Windows host; verify before production use.
+
+## Important
+
+- Not affiliated with upstream; review before deploying.
+- Keep secrets out of the repo: configure `QQBOT_APPID` / `QQBOT_SECRET` via environment variables or the Windows DPAPI script.
+- Verify PowerShell permission gating on the target machine; the `shellTools` mapping may need adjustment for the installed Pi version.

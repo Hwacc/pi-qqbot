@@ -14,9 +14,10 @@ export interface PidRecord extends ProcessIdentity {
 	entry: string;
 }
 
-/** 读取 `ps` 拿进程身份；进程不存在返回 undefined。 */
+/** 读取进程身份；进程不存在返回 undefined。 */
 export function processIdentity(pid: number): ProcessIdentity | undefined {
 	if (!Number.isInteger(pid) || pid <= 0) return undefined;
+	if (process.platform === "win32") return windowsProcessIdentity(pid);
 	try {
 		// 固定 TZ 与语区：launchd 与用户 shell 的时区不同会把同一进程判成不同
 		const output = execFileSync("ps", ["-p", String(pid), "-o", "lstart=", "-o", "command="], {
@@ -30,6 +31,28 @@ export function processIdentity(pid: number): ProcessIdentity | undefined {
 	} catch {
 		return undefined;
 	}
+}
+
+/** Windows 没有 ps：用 process.kill(pid, 0) 判存活，再用 CIM 取命令行。 */
+function windowsProcessIdentity(pid: number): ProcessIdentity | undefined {
+	try {
+		process.kill(pid, 0);
+	} catch (error) {
+		// EPERM = 进程存在但无权发信号
+		if (!error || (error as NodeJS.ErrnoException).code !== "EPERM") return undefined;
+	}
+	let command = "";
+	try {
+		const script = `$p = Get-CimInstance Win32_Process -Filter "ProcessId=${pid}" -ErrorAction Stop; if ($p -and $p.CommandLine) { [Console]::Out.Write($p.CommandLine) }`;
+		command = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+			encoding: "utf8",
+			windowsHide: true,
+			timeout: 5000,
+		}).trim();
+	} catch {
+		command = "";
+	}
+	return { pid, startedAt: "", command };
 }
 
 export function writePidRecord(path: string, record: PidRecord): void {
@@ -57,7 +80,7 @@ export function removePidRecord(path: string): void {
 export function isRecordedProcessAlive(record: PidRecord): boolean {
 	const current = processIdentity(record.pid);
 	if (!current) return false;
-	if (!record.command) return true;
+	if (!record.command || !current.command) return true; // 拿不到命令行（如 Windows 无权限读 CIM）时只能按存活判断
 	// 命令行尾部一致即可：入口脚本路径不会随重启改变
 	const recordedTail = record.command.split(/\s+/).slice(-2).join(" ");
 	const currentTail = current.command.split(/\s+/).slice(-2).join(" ");

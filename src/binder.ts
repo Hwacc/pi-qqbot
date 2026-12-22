@@ -135,6 +135,10 @@ export function createBinder(sink: Sink, options: BinderOptions): Binder {
 					const parsed = event.aborted ? { text, names: [] } : extractStickers(text, stickers, options.stickerMax ?? 1);
 					const finalText = event.aborted ? `${text}\n\n（已中止）` : parsed.text;
 					text = "";
+					// binder 跟着 backend 一直复用：一轮结束清空统计，下一轮从零计数
+					tally.calls = 0;
+					tally.durationMs = 0;
+					tally.byName.clear();
 
 					const noReply = options.noReplyToken;
 					if (!event.aborted && noReply && finalText.trim() === noReply) return;

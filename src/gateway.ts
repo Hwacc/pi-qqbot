@@ -22,11 +22,13 @@ import { describeSkippedAttachments, downloadImages, quotedAttachments, transcri
 import { Members } from "./members.ts";
 import { resolvePeer } from "./peers.ts";
 import type { SessionRouter } from "./router.ts";
-import { createSink, TEXT_LIMIT } from "./sink.ts";
-import { peerKey, type Sink } from "./types.ts";
+import { createSink, TEXT_LIMIT, type TargetableSink } from "./sink.ts";
+import { peerKey, type AgentBackend, type Peer } from "./types.ts";
 import { join } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { unauthorizedText } from "./format.ts";
 import { MappingStore } from "./store.ts";
+import { qqInteractions } from "./qq-interactions.ts";
 
 export interface GatewayOptions {
 	config: Config;
@@ -37,13 +39,16 @@ export interface GatewayOptions {
 export interface Gateway {
 	start(signal?: AbortSignal): Promise<void>;
 	stop(): void;
+	/** 会话被重置/切换/回收后，摘掉绑在该 peer 上的 turn。 */
+	dropTurn(key: string): void;
 }
 
 /** 每个 peer 只有一份在用的 sink/binder，避免排队消息另开一路流式。 */
 interface Turn {
-	sink: Sink;
+	sink: TargetableSink;
 	binder: Binder;
 	unsubscribe: () => void;
+	backend: AgentBackend;
 }
 
 export function startGateway({ config, router, log }: GatewayOptions): Gateway {
@@ -66,6 +71,7 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 	const bot = new QQBot({
 		appId: config.appId,
 		appSecret: config.appSecret,
+		markdownSupport: config.markdown,
 		logger: { info: log, warn: log, error: log, debug: config.debug ? log : () => {} },
 	});
 
@@ -105,6 +111,50 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 	bot.on("disconnected", (event) => log(`连接断开：${event.code}（将${event.willReconnect ? "自动重连" : "停止重连"}）`));
 	bot.on("error", (error) => log(`网关错误：${error.message}`));
 
+	bot.on("interaction", async (ctx, event) => {
+		try {
+			const rt = ctx.replyTarget;
+			let key: string | undefined;
+			if (rt?.scope === "c2c") key = `c2c:${rt.targetId}`;
+			else if (rt?.scope === "group") key = `group:${rt.targetId}`;
+			else if (event.user_openid) key = `c2c:${event.user_openid}`;
+			else if (event.group_openid) key = `group:${event.group_openid}`;
+			const actor = event.user_openid ?? event.group_member_openid ?? event.data?.resolved?.user_id;
+			const allowed = actor ? members.isMember(actor) || owners.has(actor) : Boolean(key && qqInteractions.pending.has(key));
+			if (event.type === 11 || event.type === 12) {
+				try {
+					await bot.acknowledgeInteraction(event.id, allowed ? 0 : 4);
+				} catch (error) {
+					log(`交互 ack 失败：${error instanceof Error ? error.message : String(error)}`);
+				}
+			}
+			if (!key || !allowed) return;
+			const data = event.data?.resolved?.button_data ?? event.data?.resolved?.button_id;
+			log(`收到交互事件：type=${event.type ?? "?"} key=${key} actor=${actor ? "set" : "none"} allowed=${allowed} data=${data ? String(data).slice(0, 80) : "-"}`);
+			if (!data) return;
+			if (data.startsWith("qqappr:")) {
+				const handled = qqInteractions.handleButton(key, data);
+				if (!handled) {
+					log(`审批回调未匹配到待处理请求：${String(data).slice(0, 80)}`);
+					const target = ctx.replyTarget ?? (actor ? { scope: "c2c" as const, targetId: actor } : undefined);
+					if (target?.targetId) {
+						await bot
+							.sendText(target, "⚠️ 该审批已失效或已处理，请重新触发。")
+							.catch((error: unknown) => log(`失效审批提示发送失败：${error instanceof Error ? error.message : String(error)}`));
+					}
+				}
+			} else if (data.startsWith("qqcmd:")) {
+				const commandText = data.slice(6).trim();
+				const target = ctx.replyTarget ?? { scope: "c2c" as const, targetId: actor ?? "" };
+				await runInteractionCommand(commandText, key, actor, target);
+			} else {
+				qqInteractions.handleButton(key, data);
+			}
+		} catch (error) {
+			log(`处理交互事件失败：${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+		}
+	});
+
 	bot.on("message", async (ctx, message) => {
 		try {
 			await handleMessage(bot, message, ctx.state.quote);
@@ -143,13 +193,31 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 		}
 
 		const key = peerKey(peer);
+		qqInteractions.registerPeer(
+			key,
+			async (notice) => {
+				for (const chunk of chunkMarkdown(notice, TEXT_LIMIT)) await bot.sendText(message.replyTarget, chunk);
+			},
+			async (payload) => {
+				await bot.send({
+					target: message.replyTarget,
+					msgType: 2,
+					markdown: { content: payload.markdown ?? "" },
+					keyboard: payload.keyboard,
+				});
+			},
+		);
+		if (qqInteractions.handleReply(key, text)) return;
 		const backend = await router.acquire(key);
 
 		const reply = await runCommand(text, {
 			backend,
 			openid: senderId,
 			peer,
-			reset: () => router.reset(key),
+			reset: async () => {
+				dropTurn(key);
+				return router.reset(key);
+			},
 			receivedAt,
 			eventTime: Number.isNaN(Date.parse(message.timestamp)) ? undefined : Date.parse(message.timestamp),
 			members,
@@ -160,6 +228,7 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 				const list = await router.listSessions();
 				const target = list[index - 1];
 				if (!target) return `没有第 ${index} 条历史会话`;
+				dropTurn(key);
 				await router.switchTo(key, target.path);
 				return `已切换到会话 ${target.id.slice(0, 8)}`;
 			},
@@ -175,6 +244,10 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 			},
 		});
 		if (reply !== undefined) {
+			if (typeof reply !== "string") {
+				await qqInteractions.sendCard(key, reply);
+				return;
+			}
 			for (const chunk of chunkMarkdown(reply, TEXT_LIMIT)) await bot.sendText(message.replyTarget, chunk);
 			return;
 		}
@@ -228,16 +301,32 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 		return parts.join("\n");
 	}
 
-	/** 复用该 peer 正在进行的 turn，没有则新建并订阅；settled 后自动回收。 */
+	/** 会话重建/切换会 dispose 旧 backend，等不到 settled 事件，必须手动摘掉旧 turn。 */
+	function dropTurn(key: string): void {
+		const turn = turns.get(key);
+		if (!turn) return;
+		turn.unsubscribe();
+		turns.delete(key);
+	}
+
+	/** 复用该 peer 的 turn；订阅跟 backend 一直保持，直到会话被重置/切换/回收。 */
 	function acquireTurn(
 		bot: QQBot,
 		key: string,
 		target: QQBotInboundMessage["replyTarget"],
-		peer: ReturnType<typeof resolvePeer>,
-		backend: Awaited<ReturnType<SessionRouter["acquire"]>>,
+		peer: Peer,
+		backend: AgentBackend,
 	): Turn {
 		const existing = turns.get(key);
-		if (existing) return existing;
+		if (existing) {
+			// 正常情况下 turn 绑定的就是当前 backend；backend 被换掉时重建，避免事件落在死 backend 上
+			if (existing.backend === backend) {
+				existing.sink.setTarget(target);
+				return existing;
+			}
+			existing.unsubscribe();
+			turns.delete(key);
+		}
 
 		const sink = createSink(bot, target, {
 			streaming: config.streaming && peer.scope === "c2c",
@@ -254,26 +343,147 @@ export function startGateway({ config, router, log }: GatewayOptions): Gateway {
 			stickerMax: config.stickerMax,
 			noReplyToken: config.noReplyToken,
 		});
+		let toolCalls = 0;
+		// settled 后不退订：看门狗中止或排队消息可能让同一 backend 继续跑下一轮，
+		// 提前摘掉 turn 会让那一轮的回复发不出去。binder 自己在 settled 时清空本轮状态。
 		const unsubscribe = backend.subscribe((event) => {
+			if (event.type === "tool_end") toolCalls += 1;
 			void binder
 				.onEvent(event)
 				.catch((error: unknown) => log(`渲染事件失败：${error instanceof Error ? error.message : String(error)}`))
 				.finally(() => {
 					if (event.type !== "settled") return;
-					unsubscribe();
-					turns.delete(key);
-					const turn = turns.get(key);
-					if (turn === undefined) lastTurns.set(key, { text: lastTurns.get(key)?.text ?? "", tools: binder.toolCalls });
+					lastTurns.set(key, { text: lastTurns.get(key)?.text ?? "", tools: toolCalls });
+					toolCalls = 0;
 				});
 		});
-		const turn: Turn = { sink, binder, unsubscribe };
+		const turn: Turn = { sink, binder, unsubscribe, backend };
 		turns.set(key, turn);
 		return turn;
 	}
 
+	// local patch: proactive trigger directory. Drop a JSON file
+	// { "text": "...", "peer": "c2c:<openid>" } into stateDir/proactive/
+	// to start an agent turn without an inbound QQ message.
+	const proactiveDir = join(config.stateDir, "proactive");
+	mkdirSync(proactiveDir, { recursive: true });
+	const proactiveTimer = setInterval(async () => {
+		let names: string[];
+		try {
+			names = readdirSync(proactiveDir)
+				.filter((n) => n.endsWith(".json"))
+				.sort();
+		} catch {
+			return;
+		}
+		for (const name of names) {
+			const file = join(proactiveDir, name);
+			try {
+				const raw = readFileSync(file, "utf8");
+				unlinkSync(file);
+				const payload = JSON.parse(raw) as { text?: unknown; peer?: unknown; author?: unknown };
+				const text = String(payload.text ?? "").trim();
+				if (!text) continue;
+				let scope = "c2c";
+				let peerId = typeof payload.peer === "string" ? payload.peer : undefined;
+				if (peerId && peerId.includes(":")) {
+					const idx = peerId.indexOf(":");
+					scope = peerId.slice(0, idx);
+					peerId = peerId.slice(idx + 1);
+				}
+				const fallbackPeer = [...config.allow][0];
+				if (!peerId) peerId = fallbackPeer;
+				if (!peerId) continue;
+				const authorId = typeof payload.author === "string" ? payload.author : fallbackPeer;
+				if (!authorId) continue;
+				const message = {
+					kind: scope === "group" ? "group" : "c2c",
+					content: text,
+					author: { id: authorId },
+					replyTarget: { scope: scope === "group" ? "group" : "c2c", targetId: peerId },
+					attachments: [],
+					timestamp: new Date().toISOString(),
+					...(scope === "group" ? { groupOpenid: peerId } : {}),
+				} as unknown as QQBotInboundMessage;
+				log(`收到主动触发：${name}`);
+				await handleMessage(bot, message, undefined);
+			} catch (error) {
+				log(`主动触发失败：${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+			}
+		}
+	}, 1000);
+
+	async function runInteractionCommand(
+		commandText: string,
+		key: string,
+		actor: string | undefined,
+		target: QQBotInboundMessage["replyTarget"],
+	): Promise<void> {
+		try {
+			const scope = target.scope === "group" ? "group" : "c2c";
+			const peerId = target.targetId;
+			const peer: Peer = { scope, peerId };
+			if (commandText === "/new" || commandText === "/reset") {
+				dropTurn(key);
+				await router.reset(key);
+				await bot.sendText(target, "🆕 已开始新会话，上下文已清空");
+				return;
+			}
+			const backend = await router.acquire(key);
+			const reply = await runCommand(commandText, {
+				backend,
+				openid: actor ?? "",
+				peer,
+				reset: async () => {
+					dropTurn(key);
+					return router.reset(key);
+				},
+				receivedAt: Date.now(),
+				eventTime: undefined,
+				members,
+				isOwner: actor ? owners.has(actor) : false,
+				lastTurn: () => lastTurns.get(key),
+				sessions: () => router.listSessions(),
+				resume: async (index) => {
+					const list = await router.listSessions();
+					const selected = list[index - 1];
+					if (!selected) return `没有第 ${index} 条历史会话`;
+					dropTurn(key);
+					await router.switchTo(key, selected.path);
+					return `已切换到会话 ${selected.id.slice(0, 8)}`;
+				},
+				persona: (next) => {
+					const current = personas.get(key) ?? config.persona ?? "";
+					if (next === undefined) return current ? `本会话人设：${current}` : "本会话没有单独的人设";
+					if (next === "" || next === "clear") {
+						personas.delete(key);
+						return "已清除本会话人设";
+					}
+					personas.set(key, next);
+					return `已设置本会话人设（${next.length} 字）`;
+				},
+			});
+			if (reply === undefined) return;
+			if (typeof reply !== "string") {
+				await qqInteractions.sendCard(key, reply);
+				return;
+			}
+			for (const chunk of chunkMarkdown(reply, TEXT_LIMIT)) await bot.sendText(target, chunk);
+		} catch (error) {
+			log(`处理交互命令失败：${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
+			try {
+				await bot.sendText(target, `处理失败：${error instanceof Error ? error.message : String(error)}`);
+			} catch {
+				/* ignore */
+			}
+		}
+	}
+
 	return {
 		start: (signal) => bot.start(signal),
+		dropTurn,
 		stop: () => {
+			clearInterval(proactiveTimer);
 			for (const turn of turns.values()) turn.unsubscribe();
 			turns.clear();
 			bot.stop();

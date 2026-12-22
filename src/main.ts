@@ -46,7 +46,10 @@ log(
 
 const gateway = startGateway({ config, router, log });
 const sweeper = setInterval(() => {
-	for (const key of router.sweep()) log(`回收闲置会话：${key}`);
+	for (const key of router.sweep()) {
+		log(`回收闲置会话：${key}`);
+		gateway.dropTurn(key);
+	}
 }, 60_000);
 sweeper.unref();
 

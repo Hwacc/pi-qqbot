@@ -5,6 +5,7 @@ import { maskOpenid } from "./format.ts";
 import type { SessionSummary } from "./router.ts";
 import { DEFAULT_CODE_TTL_MS, type Members } from "./members.ts";
 import type { AgentBackend, Peer } from "./types.ts";
+import type { CardButton } from "./qq-interactions.ts";
 
 /** 命令执行上下文，由网关按消息装配。 */
 export interface CommandContext {
@@ -32,12 +33,22 @@ export interface CommandContext {
 
 export type CommandCategory = "agent" | "qqbot";
 
+/** 命令可以回一段文本，也可以回带按钮的 Markdown 卡片（QQ 私聊/群聊渲染）。 */
+export type CommandReply = string | CommandCard;
+
+export interface CommandCard {
+	__card: true;
+	markdown: string;
+	buttons?: readonly CardButton[];
+	fallbackText: string;
+}
+
 interface CommandSpec {
 	name: string;
 	aliases?: readonly string[];
 	category: CommandCategory;
 	description: string;
-	run(ctx: CommandContext, args: string): Promise<string>;
+	run(ctx: CommandContext, args: string): Promise<CommandReply>;
 }
 
 /** 与 dsh-qqbot 一致：agent 是模型能力，qqbot 是通道自身能力，`/help` 分组展示。 */
@@ -100,7 +111,26 @@ const COMMANDS: readonly CommandSpec[] = [
 				const first = session.firstMessage.replace(/\s+/g, " ").slice(0, 24) || "（空会话）";
 				return `${index + 1}. ${session.id.slice(0, 8)}｜${session.modified.toISOString().slice(0, 16).replace("T", " ")}｜${first}`;
 			});
-			return ["历史会话（/resume <序号> 切换）：", ...lines].join("\n");
+			const fallback = ["历史会话（/resume <序号> 切换）：", ...lines].join("\n");
+			const md = [
+				"## 🗂️ 历史会话",
+				"",
+				...list.map((session, index) => {
+					const first = session.firstMessage.replace(/\s+/g, " ").slice(0, 40) || "（空会话）";
+					const when = session.modified.toISOString().slice(0, 16).replace("T", " ");
+					return `**${index + 1}.** ${session.id.slice(0, 8)} · ${when} · ${first}`;
+				}),
+				"",
+				"> 点击按钮恢复对应会话，或回复 /resume <序号>",
+			].join("\n");
+			const buttons: CardButton[] = [
+				...list
+					.slice(0, 5)
+					.map((session, index) => ({ emoji: "▶️", label: `#${index + 1} ${session.id.slice(0, 5)}`, command: `/resume ${index + 1}`, style: 1 })),
+				{ emoji: "🆕", label: "新会话", command: "/new", style: 1 },
+				{ emoji: "📖", label: "帮助", command: "/help", style: 0 },
+			];
+			return { __card: true, markdown: md, buttons, fallbackText: fallback };
 		},
 	},
 	{
@@ -126,7 +156,21 @@ const COMMANDS: readonly CommandSpec[] = [
 		description: "查看会话状态",
 		run: async (ctx) => {
 			const where = ctx.peer.scope === "c2c" ? "私聊" : "群聊";
-			return [`场景：${where}`, `对端：${ctx.peer.peerId}`, await ctx.backend.status()].join("\n");
+			const statusText = await ctx.backend.status();
+			const fallback = [`场景：${where}`, `对端：${ctx.peer.peerId}`, statusText].join("\n");
+			const statusLines = String(statusText)
+				.split(/\r?\n/)
+				.filter(Boolean)
+				.map((line) => `- ${line}`)
+				.join("\n");
+			const md = ["## 📊 会话状态", "", `- **场景**：${where}`, `- **对端**：${ctx.peer.peerId}`, "", statusLines].join("\n");
+			const buttons: CardButton[] = [
+				{ emoji: "🔄", label: "刷新状态", command: "/status", style: 1 },
+				{ emoji: "🆕", label: "新会话", command: "/new", style: 1 },
+				{ emoji: "📚", label: "历史会话", command: "/sessions", style: 0 },
+				{ emoji: "📖", label: "帮助", command: "/help", style: 0 },
+			];
+			return { __card: true, markdown: md, buttons, fallbackText: fallback };
 		},
 	},
 	{
@@ -164,7 +208,7 @@ const COMMANDS: readonly CommandSpec[] = [
 		aliases: ["bot-help"],
 		category: "qqbot",
 		description: "查看所有指令",
-		run: async () => helpText(),
+		run: async () => helpCard(),
 	},
 	{
 		name: "pair",
@@ -244,8 +288,8 @@ export function parseCommand(text: string): { name: string; args: string } | und
 	return { name, args: rest.join(" ") };
 }
 
-/** 执行命令并返回要回复的文案；不是命令时返回 undefined。 */
-export async function runCommand(text: string, ctx: CommandContext): Promise<string | undefined> {
+/** 执行命令并返回要回复的文案或卡片；不是命令时返回 undefined。 */
+export async function runCommand(text: string, ctx: CommandContext): Promise<CommandReply | undefined> {
 	const parsed = parseCommand(text);
 	if (!parsed) return undefined;
 	const command = LOOKUP.get(parsed.name);
@@ -270,6 +314,33 @@ export function helpText(): string {
 		"",
 		`pi-qqbot v${pluginVersion()}`,
 	].join("\n");
+}
+
+function helpCard(): CommandCard {
+	const render = (category: CommandCategory): string[] =>
+		COMMANDS.filter((command) => command.category === category).map((command) => {
+			const aliases = command.aliases?.length ? `（别名 ${command.aliases.map((a) => `/${a}`).join(" ")}）` : "";
+			return `- **/${command.name}** — ${command.description}${aliases}`;
+		});
+	const md = [
+		"## 📖 命令帮助",
+		"",
+		"### 🧠 通用能力",
+		...render("agent"),
+		"",
+		"### 🤖 机器人能力",
+		...render("qqbot"),
+		"",
+		`> pi-qqbot v${pluginVersion()}`,
+	].join("\n");
+	const buttons: CardButton[] = [
+		{ emoji: "📊", label: "会话状态", command: "/status", style: 1 },
+		{ emoji: "📚", label: "历史会话", command: "/sessions", style: 1 },
+		{ emoji: "🆕", label: "新会话", command: "/new", style: 1 },
+		{ emoji: "🔄", label: "重新加载", command: "/reload", style: 0 },
+		{ emoji: "📖", label: "查看成员", command: "/members", style: 0 },
+	];
+	return { __card: true, markdown: md, buttons, fallbackText: helpText() };
 }
 
 let cachedVersion: string | undefined;

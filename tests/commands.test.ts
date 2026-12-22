@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { helpText, parseCommand, runCommand, type CommandContext } from "../src/commands.ts";
+import { helpText, parseCommand, runCommand, type CommandCard, type CommandContext } from "../src/commands.ts";
 import { Members } from "../src/members.ts";
 import type { SessionSummary } from "../src/router.ts";
 import { FakeBackend } from "./fake-backend.ts";
@@ -70,13 +70,23 @@ describe("parseCommand", () => {
 });
 
 describe("runCommand", () => {
-	it("帮助按 agent / qqbot 分组", async () => {
-		const text = await runCommand("/help", context());
-		expect(text).toContain("通用能力：");
-		expect(text).toContain("/compact");
-		expect(text).toContain("机器人能力：");
-		expect(text).toContain("/ping");
-		expect(text).toBe(helpText());
+	it("帮助按 agent / qqbot 分组（卡片 + 文本兜底）", async () => {
+		const reply = (await runCommand("/help", context())) as CommandCard;
+		expect(reply.__card).toBe(true);
+		expect(reply.fallbackText).toBe(helpText());
+		expect(reply.markdown).toContain("通用能力");
+		expect(reply.markdown).toContain("/compact");
+		expect(reply.markdown).toContain("机器人能力");
+		expect(reply.markdown).toContain("/ping");
+		expect(reply.buttons?.some((button) => button.command === "/status")).toBe(true);
+	});
+
+	it("/status 返回带按钮的卡片", async () => {
+		const reply = (await runCommand("/status", context())) as CommandCard;
+		expect(reply.__card).toBe(true);
+		expect(reply.markdown).toContain("status-result");
+		expect(reply.fallbackText).toContain("status-result");
+		expect(reply.buttons?.some((button) => button.command === "/sessions")).toBe(true);
 	});
 
 	it("身份查询同时给出 openid 与对端", async () => {
@@ -180,7 +190,11 @@ describe("runCommand", () => {
 		ctx.setSessions([
 			{ id: "abcdef12-3456", path: "/s/a.jsonl", firstMessage: "第一条消息", modified: new Date("2026-11-27T08:00:00Z"), messageCount: 2 },
 		]);
-		expect(await runCommand("/sessions", ctx)).toContain("第一条消息");
+		const card = (await runCommand("/sessions", ctx)) as CommandCard;
+		expect(card.__card).toBe(true);
+		expect(card.markdown).toContain("第一条消息");
+		expect(card.fallbackText).toContain("第一条消息");
+		expect(card.buttons?.[0]?.command).toBe("/resume 1");
 		expect(await runCommand("/resume 1", ctx)).toBe("已切换到会话 1");
 		expect(await runCommand("/resume x", ctx)).toContain("用法");
 	});

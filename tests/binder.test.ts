@@ -65,6 +65,26 @@ describe("createBinder", () => {
 		expect(sink.notices).toEqual(["🛠 工具调用 6 次：bash ×5、read"]);
 	});
 
+	it("同一个 binder 复用多轮时每轮清空工具统计", async () => {
+		const sink = new RecordingSink();
+		const binder = createBinder(sink, { toolDisplay: "summary" });
+		const first = toolCall("bash");
+		await binder.onEvent(first.start);
+		await binder.onEvent(first.end);
+		await binder.onEvent({ type: "text_delta", delta: "第一轮" });
+		await binder.onEvent({ type: "settled", aborted: false });
+
+		const second = toolCall("read");
+		await binder.onEvent(second.start);
+		await binder.onEvent(second.end);
+		await binder.onEvent({ type: "text_delta", delta: "第二轮" });
+		await binder.onEvent({ type: "settled", aborted: false });
+
+		expect(sink.finished).toEqual(["第一轮", "第二轮"]);
+		expect(sink.notices).toEqual(["🛠 工具调用 1 次：bash", "🛠 工具调用 1 次：read"]);
+		expect(binder.toolCalls).toBe(0);
+	});
+
 	it("失败调用立即提示，且不计入噪音", async () => {
 		const sink = new RecordingSink();
 		const binder = createBinder(sink, { toolDisplay: "summary" });
