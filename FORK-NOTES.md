@@ -5,7 +5,8 @@ Source-level fork of `pi-qqbot` v0.2.0 (MIT, github.com/ReachForStar/pi-qqbot), 
 - Repo: https://github.com/Hwacc/pi-qqbot (package name `pi-qqbot-magpie`, not published to npm)
 - Upstream: `git remote add upstream https://github.com/ReachForStar/pi-qqbot.git`
 - Build/test: `npm install && npm run verify` (`typecheck` + `vitest` + `tsc` build to `dist/`)
-- Install locally: `npm pack` → `npm install -g ./pi-qqbot-magpie-*.tgz --prefix ~/.local`
+- Install locally: `npm install -g github:Hwacc/pi-qqbot` (git install runs `prepare` → `tsc` build), or `npm pack` → `npm install -g ./pi-qqbot-magpie-*.tgz`
+- Windows: Node >=22 + Git, then `npm install -g github:Hwacc/pi-qqbot` (or clone + `npm ci && npm pack`); `npm test` is POSIX-oriented (upstream CI is ubuntu/macos), so use `npm run build`/`prepare` on Windows rather than `verify`. `pi-qqbot install` self-start is unsupported on Windows — use `windows/run-qqbot.ps1` with Task Scheduler / Startup.
 
 ## Changes over upstream (all in `src/`)
 

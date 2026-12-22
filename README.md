@@ -1,6 +1,6 @@
 # pi-qqbot（Hwacc Magpie fork）
 
-> **Magpie fork**：本仓库是 [`ReachForStar/pi-qqbot`](https://github.com/ReachForStar/pi-qqbot) 的源码级 fork（包名 `pi-qqbot-magpie`，不发布 npm），在其上叠加 QQ 交互卡片/审批、headless MCP 加载、主动触发、Windows 支持等补丁，详见 [FORK-NOTES.md](./FORK-NOTES.md)。本地安装：`npm install && npm pack` 后 `npm install -g ./pi-qqbot-magpie-*.tgz --prefix ~/.local`。
+> **Magpie fork**：本仓库是 [`ReachForStar/pi-qqbot`](https://github.com/ReachForStar/pi-qqbot) 的源码级 fork（包名 `pi-qqbot-magpie`，不发布 npm），在其上叠加 QQ 交互卡片/审批、headless MCP 加载、主动触发、Windows 支持等补丁，详见 [FORK-NOTES.md](./FORK-NOTES.md)。本地安装：直接 `npm install -g github:Hwacc/pi-qqbot`（npm 会跑 `prepare` 构建 `dist/`），或 `npm ci && npm pack` 后 `npm install -g ./pi-qqbot-magpie-*.tgz`。Windows 见 `windows/` 与部署文档。
 
 [![CI](https://github.com/ReachForStar/pi-qqbot/actions/workflows/ci.yml/badge.svg)](https://github.com/ReachForStar/pi-qqbot/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/pi-qqbot.svg?color=blue)](https://www.npmjs.com/package/pi-qqbot)

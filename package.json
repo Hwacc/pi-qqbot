@@ -12,7 +12,7 @@
 		"service": "node --import tsx src/cli.ts",
 		"start": "node --import tsx src/main.ts",
 		"dev": "node --watch --import tsx src/main.ts",
-		"prepack": "npm run build"
+		"prepare": "npm run build"
 	},
 	"dependencies": {
 		"@earendil-works/pi-coding-agent": "^1.6.1",
