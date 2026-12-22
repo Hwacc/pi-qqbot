@@ -14,6 +14,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import type { Config } from "./config.ts";
 import { qqInteractions } from "./qq-interactions.ts";
+import { bashGuardExtension } from "./bash-guard.ts";
 import { createWatchdog, type Watchdog } from "./watchdog.ts";
 import type { AgentBackend, AgentEvent, ImageAttachment } from "./types.ts";
 
@@ -41,7 +42,7 @@ export function createAgentFactory(config: Config, log: Logger) {
 				join(agentDir, "npm/node_modules/@nothumanwork/pi-create-document/index.ts"),
 				join(homedir(), ".config/magpie/library/plugins/pi-permission-guard/extensions/allow-benign-floor.ts"),
 			],
-			extensionFactories: [createCodemodeExtension(), createToolSearchExtension(), createMcpExtension()],
+			extensionFactories: [createCodemodeExtension(), createToolSearchExtension(), createMcpExtension(), bashGuardExtension],
 		});
 		// 只要自己传 resourceLoader，createAgentSession 就不会替你加载资源；不显式 reload 会导致技能、提示模板为空
 		await resourceLoader.reload();
