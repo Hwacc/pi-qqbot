@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { QQInteractionBroker, type InteractionCard } from "../src/qq-interactions.ts";
 
 function setup() {
@@ -69,6 +69,32 @@ describe("QQInteractionBroker", () => {
 		const input = ui.input("输入说明", "请输入原因");
 		broker.handleReply("c2c:U1", "手滑了");
 		await expect(input).resolves.toBe("手滑了");
+	});
+
+	it("稍后再问：按钮选延迟/自定义时间/非法输入，到点重新询问", async () => {
+		vi.useFakeTimers();
+		try {
+			const { broker, cards, texts } = setup();
+			const pending = broker.ask("c2c:U1", "confirm", "确认操作", "内容");
+			const requestId = String(cards[0].keyboard?.content.rows[0].buttons[0].action.data).split(":")[1];
+			expect(broker.handleButton("c2c:U1", `qqappr:${requestId}:snooze`)).toBe(true);
+			expect(cards[1].markdown).toContain("稍后再问");
+			expect(broker.handleButton("c2c:U1", `qqappr:${requestId}:delay:60`)).toBe(true);
+			expect(texts.at(-1)).toContain("1 分钟");
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(cards.at(-1)?.markdown).toContain("重新询问");
+
+			expect(broker.handleButton("c2c:U1", `qqappr:${requestId}:snooze`)).toBe(true);
+			expect(broker.handleReply("c2c:U1", "abc")).toBe(true);
+			expect(texts.at(-1)).toContain("无法识别");
+			expect(broker.handleReply("c2c:U1", "45s")).toBe(true);
+			expect(texts.at(-1)).toContain("45 秒");
+
+			expect(broker.handleReply("c2c:U1", "approve")).toBe(true);
+			await expect(pending).resolves.toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("sendCard 把命令按钮转成 qqcmd: 数据，fallbackText 缺省剥离 Markdown", async () => {
