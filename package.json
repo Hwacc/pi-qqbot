@@ -1,6 +1,6 @@
 {
 	"name": "pi-qqbot-magpie",
-	"version": "0.2.0-magpie.4",
+	"version": "0.2.0-magpie.5",
 	"type": "module",
 	"description": "Local fork of pi-qqbot (Magpie): QQ interaction cards/approval prompts, config-driven Pi extension loading, proactive triggers and Windows service support.",
 	"scripts": {

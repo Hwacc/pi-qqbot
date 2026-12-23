@@ -11,7 +11,7 @@ import {
 	createToolSearchExtension,
 	getAgentDir,
 } from "@earendil-works/pi-coding-agent";
-import type { Config } from "./config.ts";
+import { resolveExtensionPaths, type Config } from "./config.ts";
 import { qqInteractions } from "./qq-interactions.ts";
 import { bashGuardExtension } from "./bash-guard.ts";
 import { createWatchdog, type Watchdog } from "./watchdog.ts";
@@ -34,7 +34,7 @@ export function createAgentFactory(config: Config, log: Logger) {
 			// local patch: headless (no-TUI) QQ sessions load built-in MCP/codemode/tool_search plus config-listed extensions.
 			// TUI-only extensions (todo/ask/plan/schedule) stay disabled in the daemon (noExtensions: true).
 			noExtensions: true,
-			additionalExtensionPaths: config.extensions ?? [],
+			additionalExtensionPaths: resolveExtensionPaths(config.extensions ?? [], agentDir),
 			extensionFactories: [createCodemodeExtension(), createToolSearchExtension(), createMcpExtension(), bashGuardExtension],
 		});
 		// 只要自己传 resourceLoader，createAgentSession 就不会替你加载资源；不显式 reload 会导致技能、提示模板为空

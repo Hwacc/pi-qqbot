@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { DEFAULT_TOOLS, loadConfig } from "../src/config.ts";
+import { DEFAULT_TOOLS, loadConfig, resolveExtensionPaths } from "../src/config.ts";
 
 const roots: string[] = [];
 
@@ -129,5 +129,31 @@ describe("loadConfig", () => {
 	it("非法 JSON 报错并带路径", () => {
 		const { configPath } = setup(() => "{不是 JSON");
 		expect(() => loadConfig({ configPath, env: {} })).toThrow(/不是合法 JSON/);
+	});
+});
+
+describe("resolveExtensionPaths", () => {
+	it("裸包名解析到 Pi 的 npm 包目录，其余原样保留", () => {
+		mkdirSync("tmp", { recursive: true });
+		const agentDir = mkdtempSync(join("tmp", "agent-"));
+		roots.push(agentDir);
+		mkdirSync(join(agentDir, "npm", "node_modules", "pi-demo"), { recursive: true });
+		mkdirSync(join(agentDir, "npm", "node_modules", "@scope", "guarded"), { recursive: true });
+		const entries = [
+			"pi-demo",
+			"@scope/guarded",
+			"~/.config/magpie/library/plugins/pi-permission-guard",
+			"npm:not-installed",
+			"missing-pkg",
+		];
+		const resolved = resolveExtensionPaths(entries, agentDir);
+		const expected = (name: string) => join(agentDir, "npm", "node_modules", name);
+		expect(resolved[0]).toBe(expected("pi-demo"));
+		expect(resolved[1]).toBe(expected("@scope/guarded"));
+		expect(resolved.slice(2)).toEqual([
+			"~/.config/magpie/library/plugins/pi-permission-guard",
+			"npm:not-installed",
+			"missing-pkg",
+		]);
 	});
 });

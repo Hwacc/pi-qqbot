@@ -152,6 +152,17 @@ function expandHome(path: string): string {
 	return path.startsWith("~/") ? join(homedir(), path.slice(2)) : path;
 }
 
+const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/i;
+
+/** `extensions` 条目：裸包名按 Pi 的 npm 安装目录解析成包目录；路径与 `npm:`/`git:` 源原样保留。 */
+export function resolveExtensionPaths(entries: readonly string[], agentDir: string): string[] {
+	return entries.map((entry) => {
+		if (!PACKAGE_NAME.test(entry)) return entry;
+		const installed = join(agentDir, "npm", "node_modules", entry);
+		return existsSync(installed) ? installed : entry;
+	});
+}
+
 function optionalText(value: string | undefined): string | undefined {
 	const trimmed = value?.trim();
 	return trimmed ? trimmed : undefined;
