@@ -231,6 +231,18 @@ powershell -ExecutionPolicy Bypass -File ~/.pi/qqbot/restart-gateway.ps1
 
 默认先等 12 秒再杀旧进程（给正在运行的 agent 留回复时间），立即重启传 `-StartDelaySeconds 0`。
 
+### macOS 登录自启（LaunchAgent）
+
+`macos/` 提供与 Windows 对应的脚本：
+
+```bash
+./macos/install-startup.sh     # 复制 wrapper/extensions 到 ~/.pi/qqbot/，写并加载 ~/Library/LaunchAgents/eu.pi-qqbot.plist
+./macos/store-secret.sh        # AppSecret 存进 macOS Keychain（service: pi-qqbot-appsecret）
+./macos/restart-gateway.sh     # 升级后重启：launchctl kickstart，等 gateway READY
+```
+
+启动链路：LaunchAgent `eu.pi-qqbot` → `~/.pi/qqbot/start-gateway.sh` → `~/.pi/qqbot/run-qqbot.sh` → `pi-qqbot run`，日志追加到 `~/.pi/qqbot/gateway.log`。`restart-gateway.sh` 读取 `state/bot.pid` 只用于日志/就绪判断，重启本身由 `launchctl kickstart -k` 完成，日志写 `~/.pi/qqbot/restart-gateway.log`。
+
 ## 成员管理
 
 成员保存在 `<stateDir>/members.json`，**加人减人都不用改配置、不用重启**。
