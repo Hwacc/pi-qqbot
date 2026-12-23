@@ -1,5 +1,4 @@
 import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { DefaultResourceLoader, SessionManager, SettingsManager, createAgentSession, createCodemodeExtension, createMcpExtension, createToolSearchExtension, getAgentDir, } from "@earendil-works/pi-coding-agent";
 import { qqInteractions } from "./qq-interactions.js";
@@ -19,13 +18,7 @@ export function createAgentFactory(config, log) {
             // local patch: headless QQ sessions need MCP + codemode + safety/permission + subagents.
             // TUI-only extensions (todo/ask/plan/schedule) stay disabled in the daemon.
             noExtensions: true,
-            additionalExtensionPaths: [
-                join(agentDir, "npm/node_modules/pi-subagents/bundle/index.js"),
-                join(agentDir, "npm/node_modules/@gotgenes/pi-permission-system/src/index.ts"),
-                join(agentDir, "npm/node_modules/pi-doc-reader/index.ts"),
-                join(agentDir, "npm/node_modules/@nothumanwork/pi-create-document/index.ts"),
-                join(homedir(), ".config/magpie/library/plugins/pi-permission-guard/extensions/allow-benign-floor.ts"),
-            ],
+            additionalExtensionPaths: config.extensions ?? [],
             extensionFactories: [createCodemodeExtension(), createToolSearchExtension(), createMcpExtension(), bashGuardExtension],
         });
         // 只要自己传 resourceLoader，createAgentSession 就不会替你加载资源；不显式 reload 会导致技能、提示模板为空

@@ -10,7 +10,8 @@ Source-level fork of `pi-qqbot` v0.2.0 (MIT, github.com/ReachForStar/pi-qqbot), 
 
 ## Changes over upstream (all in `src/`)
 
-- `src/agent.ts`: headless QQ sessions explicitly load built-in MCP/codemode/tool_search plus `@gotgenes/pi-permission-system`, `pi-subagents`, `pi-doc-reader`, `@nothumanwork/pi-create-document` and Magpie's `pi-permission-guard` link; calls `session.bindExtensions({ uiContext })` so extension prompts reach QQ.
+- `src/agent.ts`: headless QQ sessions explicitly load built-in MCP/codemode/tool_search; third-party and local Pi extensions (subagents, permission system, doc reader, document tools, Magpie's `pi-permission-guard` link, ...) are declared per deployment through the `extensions` config field (`additionalExtensionPaths: config.extensions ?? []`), so the repo carries no hardcoded plugin paths; calls `session.bindExtensions({ uiContext })` so extension prompts reach QQ.
+- `src/config.ts`: `extensions?: string[]` — extra Pi extension paths (files or directories) to load in QQ sessions, `~/` expanded, validated as a string list.
 - `src/qq-interactions.ts` (new): generic QQ interaction broker — Markdown cards, inline keyboard callbacks (`action.type = 1`), approval prompts, delay/snooze, custom delay, generic `sendCard`, text fallback.
 - `src/gateway.ts`: QQ Markdown + button support, `interaction` event handling (`qqcmd:` commands, `qqappr:` approvals with stale-callback notice and logging), proactive trigger directory (`stateDir/proactive/*.json`), card replies from commands, `dropTurn` on `/new`/`/resume`/eviction, and turn subscriptions that stay attached to the backend for its whole life (so replies after a watchdog abort or after queued follow-ups still get delivered); sink target is refreshed per message.
 - `src/commands.ts`: `/help`, `/status`, `/sessions` return interactive cards with buttons (text fallback kept).

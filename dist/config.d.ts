@@ -65,6 +65,8 @@ export interface Config {
     noReplyToken: string;
     /** 全局人设补充，拼在每轮消息之前。 */
     persona?: string;
+    /** 额外加载的 Pi 扩展路径（文件或目录）；`~/` 会展开。 */
+    extensions?: string[];
     debug: boolean;
 }
 export type ConfigFile = Partial<Omit<Config, "allow" | "owner">> & {

@@ -73,6 +73,8 @@ export interface Config {
 	noReplyToken: string;
 	/** 全局人设补充，拼在每轮消息之前。 */
 	persona?: string;
+	/** 额外加载的 Pi 扩展路径（文件或目录）；`~/` 会展开。 */
+	extensions?: string[];
 	debug: boolean;
 }
 
@@ -139,6 +141,7 @@ export function loadConfig(options: LoadConfigOptions = {}): Config {
 		injectTimestamp: file.injectTimestamp ?? true,
 		noReplyToken: file.noReplyToken ?? "NO_REPLY",
 		...(optionalText(file.persona) === undefined ? {} : { persona: optionalText(file.persona) }),
+		...(file.extensions && file.extensions.length > 0 ? { extensions: file.extensions.map(expandHome) } : {}),
 		debug: file.debug ?? false,
 	};
 }
@@ -202,6 +205,7 @@ const VALIDATORS: Record<string, (value: unknown, key: string) => unknown> = {
 	injectTimestamp: booleanField,
 	noReplyToken: stringField,
 	persona: stringField,
+	extensions: stringList,
 	debug: booleanField,
 };
 

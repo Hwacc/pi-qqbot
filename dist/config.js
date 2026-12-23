@@ -60,6 +60,7 @@ export function loadConfig(options = {}) {
         injectTimestamp: file.injectTimestamp ?? true,
         noReplyToken: file.noReplyToken ?? "NO_REPLY",
         ...(optionalText(file.persona) === undefined ? {} : { persona: optionalText(file.persona) }),
+        ...(file.extensions && file.extensions.length > 0 ? { extensions: file.extensions.map(expandHome) } : {}),
         debug: file.debug ?? false,
     };
 }
@@ -120,6 +121,7 @@ const VALIDATORS = {
     injectTimestamp: booleanField,
     noReplyToken: stringField,
     persona: stringField,
+    extensions: stringList,
     debug: booleanField,
 };
 /** 逐项校验；未知字段直接报错，避免拼错的键被静默忽略。 */

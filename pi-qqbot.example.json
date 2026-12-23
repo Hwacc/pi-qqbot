@@ -34,6 +34,7 @@
 	"injectTimestamp": true,
 	"noReplyToken": "NO_REPLY",
 	"persona": "",
+	"extensions": [],
 
 	"debug": false
 }

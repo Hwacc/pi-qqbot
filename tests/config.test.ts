@@ -103,11 +103,27 @@ describe("loadConfig", () => {
 		const wrongType = setup(() => '{"appId":"1","appSecret":"s","allow":"OPENID"}');
 		expect(() => loadConfig({ configPath: wrongType.configPath, env: {} })).toThrow(/allow 必须是字符串数组/);
 
+		const wrongExtensions = setup(() => '{"appId":"1","appSecret":"s","extensions":"x"}');
+		expect(() => loadConfig({ configPath: wrongExtensions.configPath, env: {} })).toThrow(/extensions 必须是字符串数组/);
+
 		const wrongEnum = setup(() => '{"appId":"1","appSecret":"s","thinking":"turbo"}');
 		expect(() => loadConfig({ configPath: wrongEnum.configPath, env: {} })).toThrow(/thinking 只能是/);
 
 		const wrongRatio = setup(() => '{"appId":"1","appSecret":"s","groupReplyChance":2}');
 		expect(() => loadConfig({ configPath: wrongRatio.configPath, env: {} })).toThrow(/0–1 之间/);
+	});
+
+	it("扩展路径支持 ~/ 展开", () => {
+		const { configPath } = setup((stateDir) => ({
+			appId: "1",
+			appSecret: "s",
+			stateDir,
+			extensions: ["~/some/extension.ts", "/abs/ext.js"],
+		}));
+		const config = loadConfig({ configPath, env: {} });
+		expect(config.extensions?.[0]).toMatch(/[\\/]some[\\/]extension\.ts$/);
+		expect(config.extensions?.[0]?.startsWith("~")).toBe(false);
+		expect(config.extensions?.[1]).toBe("/abs/ext.js");
 	});
 
 	it("非法 JSON 报错并带路径", () => {
