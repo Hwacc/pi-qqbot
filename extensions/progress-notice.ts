@@ -105,7 +105,7 @@ export default function progressNotice(pi: ExtensionAPI): void {
 
 	pi.on("turn_start", async (event, ctx) => {
 		ctxRef = ctx as NotifyContext;
-		turnNo = event.turnIndex;
+		turnNo = event.turnIndex + 1;
 		turnStartedAt = Date.now();
 		turnEntries = [];
 	});

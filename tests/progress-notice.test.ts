@@ -31,7 +31,7 @@ describe("progress-notice extension", () => {
 	it("每个用过工具的回合结束后发一条带动作摘要的简报", async () => {
 		const { handlers, notices, ctx } = setup();
 		await handlers.get("agent_start")?.({}, ctx);
-		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
+		await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: Date.now() }, ctx);
 		await handlers.get("tool_execution_start")?.(
 			{ toolCallId: "t1", toolName: "powershell", args: { command: "Get-ChildItem src\nSelect-Object Name" } },
 			ctx,
@@ -54,7 +54,7 @@ describe("progress-notice extension", () => {
 		expect(notices[0]).toContain("grep · “extensions” src");
 		await handlers.get("agent_settled")?.({}, ctx);
 
-		await handlers.get("turn_start")?.({ turnIndex: 2, timestamp: Date.now() }, ctx);
+		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
 		await handlers.get("turn_end")?.({}, ctx);
 		expect(notices).toHaveLength(1);
 	});
