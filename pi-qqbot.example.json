@@ -35,6 +35,7 @@
 	"noReplyToken": "NO_REPLY",
 	"persona": "",
 	"extensions": [],
+	"progressHeartbeatSec": 60,
 
 	"debug": false
 }

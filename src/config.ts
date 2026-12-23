@@ -75,6 +75,8 @@ export interface Config {
 	persona?: string;
 	/** 额外加载的 Pi 扩展路径（文件或目录）；`~/` 会展开。 */
 	extensions?: string[];
+	/** 任务运行中无进度时的心跳间隔（秒，0 关闭）；留空走扩展默认（60）。 */
+	progressHeartbeatSec?: number;
 	debug: boolean;
 }
 
@@ -142,6 +144,7 @@ export function loadConfig(options: LoadConfigOptions = {}): Config {
 		noReplyToken: file.noReplyToken ?? "NO_REPLY",
 		...(optionalText(file.persona) === undefined ? {} : { persona: optionalText(file.persona) }),
 		...(file.extensions && file.extensions.length > 0 ? { extensions: file.extensions.map(expandHome) } : {}),
+		...(file.progressHeartbeatSec === undefined ? {} : { progressHeartbeatSec: file.progressHeartbeatSec }),
 		debug: file.debug ?? false,
 	};
 }
@@ -217,6 +220,7 @@ const VALIDATORS: Record<string, (value: unknown, key: string) => unknown> = {
 	noReplyToken: stringField,
 	persona: stringField,
 	extensions: stringList,
+	progressHeartbeatSec: nonNegativeNumber,
 	debug: booleanField,
 };
 

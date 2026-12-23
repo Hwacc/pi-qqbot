@@ -32,6 +32,10 @@ try {
 }
 writePidRecord(paths.pidFile, pidRecord);
 
+if (config.progressHeartbeatSec !== undefined) {
+	process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC = String(config.progressHeartbeatSec);
+}
+
 const router = new SessionRouter({
 	create: createAgentFactory(config, log),
 	store: new MappingStore(join(config.stateDir, "sessions.json")),

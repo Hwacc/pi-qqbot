@@ -155,6 +155,7 @@ pi-qqbot install     # 生成用户级 systemd / launchd 自启定义
 | `noReplyToken` | `NO_REPLY` | 模型输出该标记时本轮不回复 |
 | `persona` | 空 | 全局人设补充；可用 `/persona` 按会话覆盖 |
 | `extensions` | `[]` | 额外加载的 Pi 扩展：文件/目录路径（支持 `~/` 展开）、`npm:`/`git:` 源，或裸 npm 包名（从 Pi 的 `~/.pi/agent/npm/node_modules` 解析成包目录）；用于按部署注入第三方/本地扩展 |
+| `progressHeartbeatSec` | `60` | 任务运行中无进度时每隔多少秒发一条心跳（0 关闭）；需加载 `progress-notice` 扩展 |
 | `debug` | `false` | 调试日志 |
 
 后台服务相关（仅环境变量，不进配置文件）：

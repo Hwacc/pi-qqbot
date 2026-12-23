@@ -111,6 +111,26 @@ describe("loadConfig", () => {
 
 		const wrongRatio = setup(() => '{"appId":"1","appSecret":"s","groupReplyChance":2}');
 		expect(() => loadConfig({ configPath: wrongRatio.configPath, env: {} })).toThrow(/0–1 之间/);
+
+		const wrongHeartbeat = setup(() => '{"appId":"1","appSecret":"s","progressHeartbeatSec":-1}');
+		expect(() => loadConfig({ configPath: wrongHeartbeat.configPath, env: {} })).toThrow(/progressHeartbeatSec 必须是非负数字/);
+	});
+
+	it("读取 progressHeartbeatSec，0 表示关闭", () => {
+		const zero = setup((stateDir) => ({
+			appId: "1",
+			appSecret: "s",
+			stateDir,
+			progressHeartbeatSec: 0,
+		}));
+		expect(loadConfig({ configPath: zero.configPath, env: {} }).progressHeartbeatSec).toBe(0);
+		const custom = setup((stateDir) => ({
+			appId: "1",
+			appSecret: "s",
+			stateDir,
+			progressHeartbeatSec: 30,
+		}));
+		expect(loadConfig({ configPath: custom.configPath, env: {} }).progressHeartbeatSec).toBe(30);
 	});
 
 	it("扩展路径支持 ~/ 展开", () => {

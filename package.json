@@ -1,6 +1,6 @@
 {
 	"name": "pi-qqbot-plus",
-	"version": "0.2.0-plus.8",
+	"version": "0.2.0-plus.9",
 	"type": "module",
 	"description": "Enhanced fork of pi-qqbot: QQ interaction cards/approval prompts, config-driven Pi extension loading, proactive triggers and Windows service support.",
 	"scripts": {
