@@ -49,12 +49,31 @@ detach_from_gateway_job() {
   detach_label="$LABEL.detached.$$"
   detach_log="$ROOT/install-startup-detached.log"
   : > "$detach_log"
+  # Transient launchd jobs cannot read external volumes (e.g. a repo under /Volumes/nvme).
+  # Stage everything needed onto the internal data volume ($ROOT) before detaching.
+  local stage_dir submit_script name file
+  stage_dir="$ROOT/installer"
+  mkdir -p "$stage_dir/macos" "$stage_dir/extensions"
+  install -m 755 "$SCRIPT_PATH" "$stage_dir/macos/$(basename "$SCRIPT_PATH")"
+  for name in run-qqbot.sh start-gateway.sh restart-gateway.sh; do
+    if [ -f "$SCRIPT_DIR/$name" ]; then
+      install -m 755 "$SCRIPT_DIR/$name" "$stage_dir/macos/$name"
+    fi
+  done
+  for file in "$SCRIPT_DIR/../extensions"/*.ts; do
+    [ -e "$file" ] || continue
+    install -m 644 "$file" "$stage_dir/extensions/"
+  done
+  if [ -f "$SCRIPT_DIR/../pi-qqbot.example.json" ]; then
+    install -m 644 "$SCRIPT_DIR/../pi-qqbot.example.json" "$stage_dir/"
+  fi
+  submit_script="$stage_dir/macos/$(basename "$SCRIPT_PATH")"
   launchctl submit -l "$detach_label" -o "$detach_log" -e "$detach_log" -- \
     /usr/bin/env "PATH=$PATH" PI_QQBOT_DETACHED=1 "PI_QQBOT_DETACH_LABEL=$detach_label" \
     "PI_QQBOT_ROOT=$ROOT" "PI_QQBOT_LAUNCHD_LABEL=$LABEL" "PI_QQBOT_BIN=$BIN" \
     "PI_QQBOT_RESTART_TIMEOUT_SEC=$TIMEOUT_SEC" \
     "PI_QQBOT_INSTALL_DELAY_SEC=${PI_QQBOT_INSTALL_DELAY_SEC:-3}" \
-    /bin/bash "$SCRIPT_PATH" "$@"
+    /bin/bash "$submit_script" "$@"
   echo "检测到在 gateway LaunchAgent job (pid $gw_pid) 内运行，已脱离 job 后台执行；日志：$detach_log"
   exit 0
 }

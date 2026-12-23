@@ -56,11 +56,18 @@ detach_from_gateway_job() {
   detach_label="$LABEL.detached.$$"
   detach_log="$ROOT/restart-gateway-detached.log"
   : > "$detach_log"
+  # Transient launchd jobs cannot read external volumes (e.g. a repo under /Volumes/nvme).
+  # Stage this script onto the internal data volume ($ROOT) before detaching.
+  local stage_dir submit_script
+  stage_dir="$ROOT/installer/macos"
+  mkdir -p "$stage_dir"
+  install -m 755 "$SCRIPT_PATH" "$stage_dir/$(basename "$SCRIPT_PATH")"
+  submit_script="$stage_dir/$(basename "$SCRIPT_PATH")"
   launchctl submit -l "$detach_label" -o "$detach_log" -e "$detach_log" -- \
     /usr/bin/env "PATH=$PATH" PI_QQBOT_DETACHED=1 "PI_QQBOT_DETACH_LABEL=$detach_label" \
     "PI_QQBOT_ROOT=$ROOT" "PI_QQBOT_LAUNCHD_LABEL=$LABEL" \
     "PI_QQBOT_RESTART_DELAY_SEC=$DELAY_SEC" "PI_QQBOT_RESTART_TIMEOUT_SEC=$TIMEOUT_SEC" \
-    /bin/bash "$SCRIPT_PATH" "$@"
+    /bin/bash "$submit_script" "$@"
   echo "检测到在 gateway LaunchAgent job (pid $gw_pid) 内运行，已脱离 job 后台执行；日志：$detach_log"
   exit 0
 }

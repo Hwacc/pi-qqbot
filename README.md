@@ -246,7 +246,7 @@ powershell -ExecutionPolicy Bypass -File ~/.pi/qqbot/restart-gateway.ps1
 补充说明：
 
 - `install-startup.sh` 会把复制到 `~/.pi/qqbot/extensions/` 的 `.ts` 自动登记进 `pi-qqbot.json` 的 `extensions`（去重；例如 `progress-notice.ts`），生成的 plist `PATH` 会补齐常用目录与 node 所在目录。它加载新 LaunchAgent 后会等待 `gateway READY`，超时则自动恢复 `eu.pi-qqbot.plist.bak` 并返回非零；`PI_QQBOT_RESTART_TIMEOUT_SEC` 可调超时（默认 60s）。
-- `install-startup.sh` 与 `restart-gateway.sh` 检测到自身运行在 gateway 的 LaunchAgent job 内（例如由 QQ agent 会话调用）时，会通过 `launchctl submit` 以独立的一次性 job 脱离执行，避免 `bootout`/`kickstart -k` 杀死脚本自身；调用方立即返回，日志分别写 `install-startup-detached.log` / `restart-gateway-detached.log`。
+- `install-startup.sh` 与 `restart-gateway.sh` 检测到自身运行在 gateway 的 LaunchAgent job 内（例如由 QQ agent 会话调用）时，会先把自己和所需文件 stage 到 `~/.pi/qqbot/installer/`（内部数据卷），再通过 `launchctl submit` 以独立的一次性 job 脱离执行，避免 `bootout`/`kickstart -k` 杀死脚本自身、也避开 launchd 临时任务读外部卷（如 `/Volumes/nvme`）的 TCC 限制；调用方立即返回，日志分别写 `install-startup-detached.log` / `restart-gateway-detached.log`。
 - `restart-gateway.sh` 同时兼容新日志 `gateway.log` 与旧版日志 `state/service.log`。
 
 ## 成员管理
