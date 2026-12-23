@@ -28,15 +28,19 @@ describe("progress-notice extension", () => {
 		delete process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC;
 	});
 
-	it("每个用过工具的回合结束后发一条带动作摘要的简报", async () => {
+	it("不逐轮发消息；每个间隔最多发一条聚合摘要", async () => {
+		vi.useFakeTimers();
+		process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC = "120";
 		const { handlers, notices, ctx } = setup();
 		await handlers.get("agent_start")?.({}, ctx);
-		await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: Date.now() }, ctx);
+		await handlers.get("turn_start")?.({ turnIndex: 0 }, ctx);
 		await handlers.get("tool_execution_start")?.(
 			{ toolCallId: "t1", toolName: "powershell", args: { command: "Get-ChildItem src\nSelect-Object Name" } },
 			ctx,
 		);
 		await handlers.get("tool_execution_end")?.({ toolCallId: "t1", toolName: "powershell" }, ctx);
+		await handlers.get("turn_end")?.({}, ctx);
+		await handlers.get("turn_start")?.({ turnIndex: 1 }, ctx);
 		await handlers.get("tool_execution_start")?.(
 			{ toolCallId: "t2", toolName: "edit", args: { path: "src/config.ts", edits: [{}, {}] } },
 			ctx,
@@ -49,64 +53,49 @@ describe("progress-notice extension", () => {
 		await handlers.get("tool_execution_end")?.({ toolCallId: "t3", toolName: "grep" }, ctx);
 		await handlers.get("turn_end")?.({}, ctx);
 
+		expect(notices).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(118_000);
+		expect(notices).toHaveLength(0);
+		await vi.advanceTimersByTimeAsync(7_000);
 		expect(notices).toHaveLength(1);
-		expect(notices[0]).toMatch(/^✅ 第 1 轮完成：powershell · Get-ChildItem src Select-Object Name；edit · src\/config\.ts（2 处）/);
-		expect(notices[0]).toContain("grep · “extensions” src");
+		expect(notices[0]).toBe(
+			"⏳ 已运行 2 分钟 · 2 轮 / 3 次工具\n最近：edit · src/config.ts（2 处）；grep · “extensions” src",
+		);
 
-		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
-		await handlers.get("turn_end")?.({}, ctx);
-		expect(notices).toHaveLength(1);
-
-		await handlers.get("agent_settled")?.({}, ctx);
+		await vi.advanceTimersByTimeAsync(120_000);
 		expect(notices).toHaveLength(2);
-		expect(notices[1]).toMatch(/^✅ 任务结束：共 2 轮，工具调用 3 次（/);
-
-		await handlers.get("turn_start")?.({ turnIndex: 2, timestamp: Date.now() }, ctx);
-		await handlers.get("turn_end")?.({}, ctx);
+		await handlers.get("agent_settled")?.({}, ctx);
+		await vi.advanceTimersByTimeAsync(240_000);
 		expect(notices).toHaveLength(2);
 	});
 
-	it("短任务没发过心跳时，结束时补一条任务结束简报", async () => {
+	it("窗口内没有完成的工具时发心跳并显示正在执行的工具", async () => {
 		vi.useFakeTimers();
 		process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC = "120";
 		const { handlers, notices, ctx } = setup();
 		await handlers.get("agent_start")?.({}, ctx);
-		await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: Date.now() }, ctx);
 		await handlers.get("tool_execution_start")?.(
-			{ toolCallId: "t1", toolName: "powershell", args: { command: "Start-Sleep -Seconds 90" } },
+			{ toolCallId: "t1", toolName: "powershell", args: { command: "Start-Sleep -Seconds 300" } },
 			ctx,
 		);
-		await handlers.get("tool_execution_end")?.({ toolCallId: "t1", toolName: "powershell" }, ctx);
-		await vi.advanceTimersByTimeAsync(90_000);
-		expect(notices).toHaveLength(0);
-		await handlers.get("turn_end")?.({}, ctx);
-		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
-		await handlers.get("turn_end")?.({}, ctx);
+		await vi.advanceTimersByTimeAsync(125_000);
+		expect(notices).toHaveLength(1);
+		expect(notices[0]).toBe(
+			"⏳ 仍在处理：已运行 2 分钟 · 0 轮 / 0 次工具\n正在执行：powershell · Start-Sleep -Seconds 300",
+		);
 		await handlers.get("agent_settled")?.({}, ctx);
-		expect(notices).toHaveLength(2);
-		expect(notices[0]).toMatch(/^✅ 第 1 轮完成：powershell · Start-Sleep -Seconds 90（90\.0s）$/);
-		expect(notices[1]).toBe("✅ 任务结束：共 2 轮，工具调用 1 次（90.0s）");
 	});
 
-	it("运行中静默超过心跳间隔才发一条仍在处理", async () => {
+	it("progressHeartbeatSec 为 0 时不发任何进度", async () => {
 		vi.useFakeTimers();
-		process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC = "60";
+		process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC = "0";
 		const { handlers, notices, ctx } = setup();
 		await handlers.get("agent_start")?.({}, ctx);
-		await handlers.get("tool_execution_start")?.(
-			{ toolCallId: "t1", toolName: "powershell", args: { command: "npm run typecheck" } },
-			ctx,
-		);
-		await handlers.get("tool_execution_end")?.({ toolCallId: "t1", toolName: "powershell" }, ctx);
-		await vi.advanceTimersByTimeAsync(55_000);
+		await handlers.get("turn_start")?.({ turnIndex: 0 }, ctx);
+		await handlers.get("tool_execution_end")?.({ toolCallId: "t1", toolName: "read" }, ctx);
+		await handlers.get("turn_end")?.({}, ctx);
+		await vi.advanceTimersByTimeAsync(600_000);
 		expect(notices).toHaveLength(0);
-		await vi.advanceTimersByTimeAsync(10_000);
-		expect(notices).toHaveLength(1);
-		expect(notices[0]).toBe("⏳ 仍在处理：已运行 1 分钟，工具调用 1 次，最近：powershell · npm run typecheck");
-		await vi.advanceTimersByTimeAsync(60_000);
-		expect(notices).toHaveLength(2);
 		await handlers.get("agent_settled")?.({}, ctx);
-		await vi.advanceTimersByTimeAsync(120_000);
-		expect(notices).toHaveLength(2);
 	});
 });

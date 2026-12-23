@@ -5,13 +5,11 @@ interface NotifyContext {
 }
 
 interface ToolEntry {
-	toolCallId: string;
 	name: string;
 	detail: string;
 }
 
 const MAX_DETAIL = 48;
-const MAX_ENTRIES = 4;
 
 function clip(text: string | undefined): string {
 	if (!text) return "";
@@ -48,20 +46,30 @@ function summarizeTool(name: string, args: unknown): string {
 	return "";
 }
 
+function formatTool(name: string, detail: string): string {
+	return detail ? `${name} · ${detail}` : name;
+}
+
+function formatDuration(ms: number): string {
+	const totalSeconds = Math.max(0, Math.round(ms / 1000));
+	if (totalSeconds < 60) return `${totalSeconds} 秒`;
+	const minutes = Math.floor(totalSeconds / 60);
+	const seconds = totalSeconds % 60;
+	return seconds === 0 ? `${minutes} 分钟` : `${minutes} 分 ${seconds} 秒`;
+}
+
 export default function progressNotice(pi: ExtensionAPI): void {
 	const heartbeatSec = Number(process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC ?? "60");
 	const heartbeatMs = Number.isFinite(heartbeatSec) && heartbeatSec > 0 ? heartbeatSec * 1000 : 0;
 	let ctxRef: NotifyContext | undefined;
 	let running = false;
 	let startedAt = 0;
-	let lastActivityAt = 0;
-	let turnNo = 0;
-	let turnStartedAt = 0;
-	let toolCount = 0;
+	let lastReportAt = 0;
 	let turnCount = 0;
+	let toolCount = 0;
 	let lastAction = "";
-	let turnEntries: ToolEntry[] = [];
-	let heartbeatSent = false;
+	let windowEntries: ToolEntry[] = [];
+	const activeTools = new Map<string, string>();
 	const pendingArgs = new Map<string, unknown>();
 	let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -72,6 +80,7 @@ export default function progressNotice(pi: ExtensionAPI): void {
 	const stop = (): void => {
 		running = false;
 		ctxRef = undefined;
+		activeTools.clear();
 		pendingArgs.clear();
 		if (timer !== undefined) {
 			clearInterval(timer);
@@ -79,16 +88,29 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		}
 	};
 
+	const report = (): void => {
+		const elapsed = formatDuration(Date.now() - startedAt);
+		const totals = `${turnCount} 轮 / ${toolCount} 次工具`;
+		let body: string;
+		if (windowEntries.length > 0) {
+			const recent = windowEntries.slice(-2).map(({ name, detail }) => formatTool(name, detail)).join("；");
+			body = `⏳ 已运行 ${elapsed} · ${totals}\n最近：${recent}`;
+			windowEntries = [];
+		} else {
+			const active = [...activeTools.values()].pop();
+			const tail = active ? `正在执行：${active}` : lastAction ? `最近：${lastAction}` : "";
+			body = `⏳ 仍在处理：已运行 ${elapsed} · ${totals}` + (tail ? `\n${tail}` : "");
+		}
+		notify(body);
+		lastReportAt = Date.now();
+	};
+
 	const startHeartbeat = (): void => {
 		if (timer !== undefined || heartbeatMs <= 0) return;
 		timer = setInterval(() => {
 			if (!running) return;
-			if (Date.now() - lastActivityAt < heartbeatMs) return;
-			const minutes = Math.max(1, Math.floor((Date.now() - startedAt) / 60000));
-			const recent = lastAction ? `，最近：${lastAction}` : "";
-			notify(`⏳ 仍在处理：已运行 ${minutes} 分钟，工具调用 ${toolCount} 次${recent}`);
-			heartbeatSent = true;
-			lastActivityAt = Date.now();
+			if (Date.now() - lastReportAt < heartbeatMs) return;
+			report();
 		}, Math.min(5000, heartbeatMs));
 		timer.unref?.();
 	};
@@ -97,58 +119,43 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		ctxRef = ctx as NotifyContext;
 		running = true;
 		startedAt = Date.now();
-		lastActivityAt = startedAt;
-		turnNo = 0;
-		toolCount = 0;
+		lastReportAt = startedAt;
 		turnCount = 0;
+		toolCount = 0;
 		lastAction = "";
-		turnEntries = [];
+		windowEntries = [];
+		activeTools.clear();
 		pendingArgs.clear();
-		heartbeatSent = false;
 		startHeartbeat();
 	});
 
-	pi.on("turn_start", async (event, ctx) => {
+	pi.on("turn_start", async (_event, ctx) => {
 		ctxRef = ctx as NotifyContext;
-		turnNo = event.turnIndex + 1;
-		turnStartedAt = Date.now();
-		turnEntries = [];
+	});
+
+	pi.on("turn_end", async (_event, ctx) => {
+		ctxRef = ctx as NotifyContext;
+		turnCount += 1;
 	});
 
 	pi.on("tool_execution_start", async (event, ctx) => {
 		ctxRef = ctx as NotifyContext;
 		pendingArgs.set(event.toolCallId, event.args);
+		activeTools.set(event.toolCallId, formatTool(event.toolName, summarizeTool(event.toolName, event.args)));
 	});
 
 	pi.on("tool_execution_end", async (event, ctx) => {
 		ctxRef = ctx as NotifyContext;
 		const args = pendingArgs.get(event.toolCallId);
 		pendingArgs.delete(event.toolCallId);
+		activeTools.delete(event.toolCallId);
 		const detail = summarizeTool(event.toolName, args);
 		toolCount += 1;
-		lastAction = detail ? `${event.toolName} · ${detail}` : event.toolName;
-		turnEntries.push({ toolCallId: event.toolCallId, name: event.toolName, detail });
-		lastActivityAt = Date.now();
-	});
-
-	pi.on("turn_end", async (_event, ctx) => {
-		ctxRef = ctx as NotifyContext;
-		lastActivityAt = Date.now();
-		turnCount += 1;
-		if (turnEntries.length === 0) return;
-		const shown = turnEntries.slice(0, MAX_ENTRIES).map(({ name, detail }) => (detail ? `${name} · ${detail}` : name));
-		const rest = turnEntries.length - shown.length;
-		const breakdown = shown.join("；") + (rest > 0 ? `；… 另 ${rest} 次` : "");
-		const seconds = Math.max(0, Math.round((Date.now() - turnStartedAt) / 100) / 10).toFixed(1);
-		notify(`✅ 第 ${turnNo} 轮完成：${breakdown}（${seconds}s）`);
-		turnEntries = [];
+		lastAction = formatTool(event.toolName, detail);
+		windowEntries.push({ name: event.toolName, detail });
 	});
 
 	pi.on("agent_settled", async () => {
-		if (running && !heartbeatSent && toolCount > 0) {
-			const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 100) / 10).toFixed(1);
-			notify(`✅ 任务结束：共 ${turnCount} 轮，工具调用 ${toolCount} 次（${seconds}s）`);
-		}
 		stop();
 	});
 
