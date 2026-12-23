@@ -53,20 +53,21 @@ describe("progress-notice extension", () => {
 		await handlers.get("tool_execution_end")?.({ toolCallId: "t3", toolName: "grep" }, ctx);
 		await handlers.get("turn_end")?.({}, ctx);
 
-		expect(notices).toHaveLength(0);
-		await vi.advanceTimersByTimeAsync(118_000);
-		expect(notices).toHaveLength(0);
-		await vi.advanceTimersByTimeAsync(7_000);
 		expect(notices).toHaveLength(1);
-		expect(notices[0]).toBe(
+		expect(notices[0]).toBe("⏳ 已开始处理");
+		await vi.advanceTimersByTimeAsync(118_000);
+		expect(notices).toHaveLength(1);
+		await vi.advanceTimersByTimeAsync(7_000);
+		expect(notices).toHaveLength(2);
+		expect(notices[1]).toBe(
 			"⏳ 已运行 2 分钟 · 2 轮 / 3 次工具\n最近：edit · src/config.ts（2 处）；grep · “extensions” src",
 		);
 
 		await vi.advanceTimersByTimeAsync(120_000);
-		expect(notices).toHaveLength(2);
+		expect(notices).toHaveLength(3);
 		await handlers.get("agent_settled")?.({}, ctx);
 		await vi.advanceTimersByTimeAsync(240_000);
-		expect(notices).toHaveLength(2);
+		expect(notices).toHaveLength(3);
 	});
 
 	it("窗口内没有完成的工具时发心跳并显示正在执行的工具", async () => {
@@ -79,8 +80,9 @@ describe("progress-notice extension", () => {
 			ctx,
 		);
 		await vi.advanceTimersByTimeAsync(125_000);
-		expect(notices).toHaveLength(1);
-		expect(notices[0]).toBe(
+		expect(notices).toHaveLength(2);
+		expect(notices[0]).toBe("⏳ 已开始处理");
+		expect(notices[1]).toBe(
 			"⏳ 仍在处理：已运行 2 分钟 · 0 轮 / 0 次工具\n正在执行：powershell · Start-Sleep -Seconds 300",
 		);
 		await handlers.get("agent_settled")?.({}, ctx);

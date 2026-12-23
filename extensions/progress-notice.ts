@@ -126,6 +126,7 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		windowEntries = [];
 		activeTools.clear();
 		pendingArgs.clear();
+		if (heartbeatMs > 0) notify("⏳ 已开始处理");
 		startHeartbeat();
 	});
 
