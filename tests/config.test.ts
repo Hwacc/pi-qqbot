@@ -142,7 +142,7 @@ describe("resolveExtensionPaths", () => {
 		const entries = [
 			"pi-demo",
 			"@scope/guarded",
-			"~/.config/magpie/library/plugins/pi-permission-guard",
+			"~/.pi/plugins/pi-permission-guard",
 			"npm:not-installed",
 			"missing-pkg",
 		];
@@ -151,7 +151,7 @@ describe("resolveExtensionPaths", () => {
 		expect(resolved[0]).toBe(expected("pi-demo"));
 		expect(resolved[1]).toBe(expected("@scope/guarded"));
 		expect(resolved.slice(2)).toEqual([
-			"~/.config/magpie/library/plugins/pi-permission-guard",
+			"~/.pi/plugins/pi-permission-guard",
 			"npm:not-installed",
 			"missing-pkg",
 		]);

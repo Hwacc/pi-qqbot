@@ -1,8 +1,8 @@
 {
-	"name": "pi-qqbot-magpie",
-	"version": "0.2.0-magpie.5",
+	"name": "pi-qqbot-plus",
+	"version": "0.2.0-plus.6",
 	"type": "module",
-	"description": "Local fork of pi-qqbot (Magpie): QQ interaction cards/approval prompts, config-driven Pi extension loading, proactive triggers and Windows service support.",
+	"description": "Enhanced fork of pi-qqbot: QQ interaction cards/approval prompts, config-driven Pi extension loading, proactive triggers and Windows service support.",
 	"scripts": {
 		"build": "tsc -p tsconfig.build.json",
 		"typecheck": "tsc --noEmit",

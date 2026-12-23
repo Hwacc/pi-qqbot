@@ -1,16 +1,16 @@
-# pi-qqbot-magpie (Hwacc/pi-qqbot fork)
+# pi-qqbot-plus (Hwacc/pi-qqbot fork)
 
 Source-level fork of `pi-qqbot` v0.2.0 (MIT, github.com/ReachForStar/pi-qqbot), maintained on top of upstream `main`.
 
-- Repo: https://github.com/Hwacc/pi-qqbot (package name `pi-qqbot-magpie`, not published to npm)
+- Repo: https://github.com/Hwacc/pi-qqbot (package name `pi-qqbot-plus`, not published to npm)
 - Upstream: `git remote add upstream https://github.com/ReachForStar/pi-qqbot.git`
 - Build/test: `npm install && npm run verify` (`typecheck` + `vitest` + `tsc` build to `dist/`)
-- Install locally: clone → `npm ci` → `npm pack` → `npm install -g ./pi-qqbot-magpie-*.tgz`. (`npm pack` runs `prepack` → `tsc` build; `dist/` is not committed — build it with `npm run build` or `npm pack`.) Direct `npm install -g github:Hwacc/pi-qqbot` is not the supported path (npm's git-dependency prepare/rebuild step failed in testing).
-- Windows: Node >=22 + Git + npm. Same clone → `npm ci` → `npm run build` → `npm pack` → `npm install -g .\pi-qqbot-magpie-*.tgz` steps work (pure JS, no native build). `npm test` is POSIX-oriented (upstream CI only runs ubuntu/macos), so skip `npm run verify` on Windows. `pi-qqbot install` self-start is unsupported on Windows — use `windows/run-qqbot.ps1` with Task Scheduler / Startup.
+- Install locally: clone → `npm ci` → `npm pack` → `npm install -g ./pi-qqbot-plus-*.tgz`. (`npm pack` runs `prepack` → `tsc` build; `dist/` is not committed — build it with `npm run build` or `npm pack`.) Direct `npm install -g github:Hwacc/pi-qqbot` is not the supported path (npm's git-dependency prepare/rebuild step failed in testing).
+- Windows: Node >=22 + Git + npm. Same clone → `npm ci` → `npm run build` → `npm pack` → `npm install -g .\pi-qqbot-plus-*.tgz` steps work (pure JS, no native build). `npm test` is POSIX-oriented (upstream CI only runs ubuntu/macos), so skip `npm run verify` on Windows. `pi-qqbot install` self-start is unsupported on Windows — use `windows/run-qqbot.ps1` with Task Scheduler / Startup.
 
 ## Changes over upstream (all in `src/`)
 
-- `src/agent.ts`: headless QQ sessions explicitly load built-in MCP/codemode/tool_search; third-party and local Pi extensions (subagents, permission system, doc reader, document tools, Magpie's `pi-permission-guard` link, ...) are declared per deployment through the `extensions` config field (`additionalExtensionPaths: config.extensions ?? []`), so the repo carries no hardcoded plugin paths; calls `session.bindExtensions({ uiContext })` so extension prompts reach QQ.
+- `src/agent.ts`: headless QQ sessions explicitly load built-in MCP/codemode/tool_search; third-party and local Pi extensions (subagents, permission system, doc reader, document tools, the `pi-permission-guard` link, ...) are declared per deployment through the `extensions` config field (`additionalExtensionPaths: config.extensions ?? []`), so the repo carries no hardcoded plugin paths; calls `session.bindExtensions({ uiContext })` so extension prompts reach QQ.
 - `src/config.ts`: `extensions?: string[]` — extra Pi extensions to load in QQ sessions: file/dir paths (`~/` expanded), `npm:`/`git:` sources, or bare npm package names resolved against `<agentDir>/npm/node_modules` via `resolveExtensionPaths`; validated as a string list.
 - `src/qq-interactions.ts` (new): generic QQ interaction broker — Markdown cards, inline keyboard callbacks (`action.type = 1`), approval prompts, delay/snooze, custom delay, generic `sendCard`, text fallback.
 - `src/gateway.ts`: QQ Markdown + button support, `interaction` event handling (`qqcmd:` commands, `qqappr:` approvals with stale-callback notice and logging), proactive trigger directory (`stateDir/proactive/*.json`), card replies from commands, `dropTurn` on `/new`/`/resume`/eviction, and turn subscriptions that stay attached to the backend for its whole life (so replies after a watchdog abort or after queued follow-ups still get delivered); sink target is refreshed per message.
