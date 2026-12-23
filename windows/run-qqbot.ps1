@@ -2,7 +2,7 @@
 param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
 $ErrorActionPreference = "Stop"
 
-$config = Join-Path $env:USERPROFILE ".pi\qqbot\pi-qqbot.json"
+$config = if ($env:PI_QQBOT_CONFIG) { $env:PI_QQBOT_CONFIG } else { Join-Path $env:USERPROFILE ".pi\qqbot\pi-qqbot.json" }
 $env:PI_QQBOT_CONFIG = $config
 
 if (-not $env:QQBOT_SECRET) {
@@ -22,8 +22,14 @@ if (-not $env:QQBOT_SECRET) {
   }
 }
 
+$bin = if ($env:PI_QQBOT_BIN) { $env:PI_QQBOT_BIN } else { (Get-Command pi-qqbot -ErrorAction SilentlyContinue).Source }
+if (-not $bin) {
+  Write-Error "pi-qqbot not found in PATH. Install it globally or set PI_QQBOT_BIN."
+  exit 1
+}
+
 if ($Arguments.Count -gt 0) {
-  & pi-qqbot @Arguments
+  & $bin @Arguments
 } else {
-  & pi-qqbot run
+  & $bin run
 }

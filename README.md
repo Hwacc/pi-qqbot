@@ -231,6 +231,11 @@ powershell -ExecutionPolicy Bypass -File ~/.pi/qqbot/restart-gateway.ps1
 
 默认先等 12 秒再杀旧进程（给正在运行的 agent 留回复时间），立即重启传 `-StartDelaySeconds 0`。
 
+- `install-startup.ps1` 会用 `register-extensions.cjs` 把复制到 `~/.pi/qqbot/extensions/` 的 `.ts` 自动登记进 `pi-qqbot.json` 的 `extensions`（按 `~/` 规范化去重；修改前备份 `pi-qqbot.json.bak`）；`pi-qqbot` 不在 PATH 时给警告。
+- `restart-gateway.ps1` 在停旧进程前校验 PID 身份（必须是 `pi-qqbot` 的 `node.exe`，防 PID 复用误杀）；`stateDir`/`PI_QQBOT_CONFIG` 从配置读取；同时检查 `gateway.log`、`state/bot.log`、`state/service.log` 的新 `gateway READY`。
+- 在 gateway 进程内（如 QQ agent 会话的 powershell 工具）同步调用 `restart-gateway.ps1` 时，检测到祖先进程是 gateway 会自动 `Start-Process` 脱离执行并立即返回，避免杀掉自己导致本次会话/回复丢失。
+- `run-qqbot.ps1` 尊重已有的 `PI_QQBOT_CONFIG`，并支持 `PI_QQBOT_BIN` 指定 `pi-qqbot` 可执行文件。
+
 ### macOS 登录自启（LaunchAgent）
 
 `macos/` 提供与 Windows 对应的脚本：
