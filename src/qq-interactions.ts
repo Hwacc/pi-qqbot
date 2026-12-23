@@ -538,6 +538,7 @@ export class QQInteractionBroker {
 			setTheme: () => ({ success: false }),
 			getToolsExpanded: () => false,
 			setToolsExpanded: () => {},
+			qqPeerScope: key.includes(":") ? key.slice(0, key.indexOf(":")) : "c2c",
 		};
 		// The headless QQ session only exercises select/confirm/input/notify; the rest are no-op stubs.
 		return context as unknown as ExtensionUIContext;

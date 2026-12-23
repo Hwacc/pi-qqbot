@@ -1,8 +1,10 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 interface NotifyContext {
-	ui: { notify(message: string, type?: "info" | "warning" | "error"): void };
+	ui: { notify(message: string, type?: "info" | "warning" | "error"): void; qqPeerScope?: string };
 }
+
+const START_NOTICE_DELAY_MS = 3000;
 
 interface ToolEntry {
 	name: string;
@@ -71,6 +73,7 @@ export default function progressNotice(pi: ExtensionAPI): void {
 	let windowEntries: ToolEntry[] = [];
 	const activeTools = new Map<string, string>();
 	const pendingArgs = new Map<string, unknown>();
+	let startTimer: ReturnType<typeof setTimeout> | undefined;
 	let timer: ReturnType<typeof setInterval> | undefined;
 
 	const notify = (text: string): void => {
@@ -82,6 +85,10 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		ctxRef = undefined;
 		activeTools.clear();
 		pendingArgs.clear();
+		if (startTimer !== undefined) {
+			clearTimeout(startTimer);
+			startTimer = undefined;
+		}
 		if (timer !== undefined) {
 			clearInterval(timer);
 			timer = undefined;
@@ -126,7 +133,17 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		windowEntries = [];
 		activeTools.clear();
 		pendingArgs.clear();
-		if (heartbeatMs > 0) notify("⏳ 已开始处理");
+		if (startTimer !== undefined) {
+			clearTimeout(startTimer);
+			startTimer = undefined;
+		}
+		if (heartbeatMs > 0 && ctxRef.ui.qqPeerScope !== "group") {
+			startTimer = setTimeout(() => {
+				startTimer = undefined;
+				if (running) notify("⏳ 已开始处理");
+			}, START_NOTICE_DELAY_MS);
+			startTimer.unref?.();
+		}
 		startHeartbeat();
 	});
 
