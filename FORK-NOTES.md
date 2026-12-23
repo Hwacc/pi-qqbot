@@ -5,7 +5,7 @@ Source-level fork of `pi-qqbot` v0.2.0 (MIT, github.com/ReachForStar/pi-qqbot), 
 - Repo: https://github.com/Hwacc/pi-qqbot (package name `pi-qqbot-magpie`, not published to npm)
 - Upstream: `git remote add upstream https://github.com/ReachForStar/pi-qqbot.git`
 - Build/test: `npm install && npm run verify` (`typecheck` + `vitest` + `tsc` build to `dist/`)
-- Install locally: clone → `npm ci` → `npm pack` → `npm install -g ./pi-qqbot-magpie-*.tgz`. (`npm pack` runs `prepack` → `tsc` build; built `dist/` is also committed here so a clone is catalog-ready.) Direct `npm install -g github:Hwacc/pi-qqbot` is not the supported path (npm's git-dependency prepare/rebuild step failed in testing).
+- Install locally: clone → `npm ci` → `npm pack` → `npm install -g ./pi-qqbot-magpie-*.tgz`. (`npm pack` runs `prepack` → `tsc` build; `dist/` is not committed — build it with `npm run build` or `npm pack`.) Direct `npm install -g github:Hwacc/pi-qqbot` is not the supported path (npm's git-dependency prepare/rebuild step failed in testing).
 - Windows: Node >=22 + Git + npm. Same clone → `npm ci` → `npm run build` → `npm pack` → `npm install -g .\pi-qqbot-magpie-*.tgz` steps work (pure JS, no native build). `npm test` is POSIX-oriented (upstream CI only runs ubuntu/macos), so skip `npm run verify` on Windows. `pi-qqbot install` self-start is unsupported on Windows — use `windows/run-qqbot.ps1` with Task Scheduler / Startup.
 
 ## Changes over upstream (all in `src/`)
