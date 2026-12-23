@@ -512,7 +512,8 @@ export class QQInteractionBroker {
 				} catch {
 					/* ignore */
 				}
-				if (type === "error" || type === "warning") void this.sendText(key, `⚠️ ${message}`);
+				const prefix = type === "error" || type === "warning" ? "⚠️ " : "";
+				void this.sendText(key, `${prefix}${message}`);
 			},
 			onTerminalInput: () => () => {},
 			setStatus: () => {},

@@ -220,7 +220,7 @@ powershell -ExecutionPolicy Bypass -File .\windows\store-secret.ps1   # AppSecre
 wscript.exe "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\pi-qqbot-gateway.vbs"
 ```
 
-`install-startup.ps1` 把 `run-qqbot.ps1`、`start-gateway.cmd` 复制到 `~/.pi/qqbot/`，把启动项 VBS 复制到 Startup 文件夹；`~/.pi/qqbot/pi-qqbot.json` 缺失时由 `windows/pi-qqbot.example.windows.json` 生成。启动链路：`pi-qqbot-gateway.vbs` → `start-gateway.cmd` → `run-qqbot.ps1` → `pi-qqbot run`，日志追加到 `~/.pi/qqbot/gateway.log`。
+`install-startup.ps1` 把 `run-qqbot.ps1`、`start-gateway.cmd` 复制到 `~/.pi/qqbot/`、把 `extensions/` 复制到 `~/.pi/qqbot/extensions/`，把启动项 VBS 复制到 Startup 文件夹；`~/.pi/qqbot/pi-qqbot.json` 缺失时由 `windows/pi-qqbot.example.windows.json` 生成。启动链路：`pi-qqbot-gateway.vbs` → `start-gateway.cmd` → `run-qqbot.ps1` → `pi-qqbot run`，日志追加到 `~/.pi/qqbot/gateway.log`。
 
 ## 成员管理
 

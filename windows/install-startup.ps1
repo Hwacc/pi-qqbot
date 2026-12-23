@@ -12,6 +12,13 @@ foreach ($name in "run-qqbot.ps1", "start-gateway.cmd") {
 	Copy-Item -LiteralPath (Join-Path $sourceDir $name) -Destination (Join-Path $InstallDir $name) -Force
 }
 
+$extSource = Join-Path (Split-Path -Parent $sourceDir) "extensions"
+if (Test-Path -LiteralPath $extSource) {
+	$extDest = Join-Path $InstallDir "extensions"
+	New-Item -ItemType Directory -Force -Path $extDest | Out-Null
+	Copy-Item -Path (Join-Path $extSource "*.ts") -Destination $extDest -Force
+}
+
 $configPath = Join-Path $InstallDir "pi-qqbot.json"
 if (-not (Test-Path -LiteralPath $configPath)) {
 	Copy-Item -LiteralPath (Join-Path $sourceDir "pi-qqbot.example.windows.json") -Destination $configPath
