@@ -31,8 +31,8 @@ export function createAgentFactory(config: Config, log: Logger) {
 			cwd: config.cwd,
 			agentDir,
 			settingsManager,
-			// local patch: headless QQ sessions need MCP + codemode + safety/permission + subagents.
-			// TUI-only extensions (todo/ask/plan/schedule) stay disabled in the daemon.
+			// local patch: headless (no-TUI) QQ sessions load built-in MCP/codemode/tool_search plus config-listed extensions.
+			// TUI-only extensions (todo/ask/plan/schedule) stay disabled in the daemon (noExtensions: true).
 			noExtensions: true,
 			additionalExtensionPaths: config.extensions ?? [],
 			extensionFactories: [createCodemodeExtension(), createToolSearchExtension(), createMcpExtension(), bashGuardExtension],
