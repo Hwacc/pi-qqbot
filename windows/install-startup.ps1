@@ -8,7 +8,7 @@ $sourceDir = $PSScriptRoot
 $startupDir = [Environment]::GetFolderPath("Startup")
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 
-foreach ($name in "run-qqbot.ps1", "start-gateway.cmd") {
+foreach ($name in "run-qqbot.ps1", "start-gateway.cmd", "restart-gateway.ps1") {
 	Copy-Item -LiteralPath (Join-Path $sourceDir $name) -Destination (Join-Path $InstallDir $name) -Force
 }
 
