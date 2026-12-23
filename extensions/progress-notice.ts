@@ -58,8 +58,10 @@ export default function progressNotice(pi: ExtensionAPI): void {
 	let turnNo = 0;
 	let turnStartedAt = 0;
 	let toolCount = 0;
+	let turnCount = 0;
 	let lastAction = "";
 	let turnEntries: ToolEntry[] = [];
+	let heartbeatSent = false;
 	const pendingArgs = new Map<string, unknown>();
 	let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -85,6 +87,7 @@ export default function progressNotice(pi: ExtensionAPI): void {
 			const minutes = Math.max(1, Math.floor((Date.now() - startedAt) / 60000));
 			const recent = lastAction ? `，最近：${lastAction}` : "";
 			notify(`⏳ 仍在处理：已运行 ${minutes} 分钟，工具调用 ${toolCount} 次${recent}`);
+			heartbeatSent = true;
 			lastActivityAt = Date.now();
 		}, Math.min(5000, heartbeatMs));
 		timer.unref?.();
@@ -97,9 +100,11 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		lastActivityAt = startedAt;
 		turnNo = 0;
 		toolCount = 0;
+		turnCount = 0;
 		lastAction = "";
 		turnEntries = [];
 		pendingArgs.clear();
+		heartbeatSent = false;
 		startHeartbeat();
 	});
 
@@ -130,6 +135,7 @@ export default function progressNotice(pi: ExtensionAPI): void {
 		ctxRef = ctx as NotifyContext;
 		lastActivityAt = Date.now();
 		if (turnEntries.length === 0) return;
+		turnCount += 1;
 		const shown = turnEntries.slice(0, MAX_ENTRIES).map(({ name, detail }) => (detail ? `${name} · ${detail}` : name));
 		const rest = turnEntries.length - shown.length;
 		const breakdown = shown.join("；") + (rest > 0 ? `；… 另 ${rest} 次` : "");
@@ -139,6 +145,10 @@ export default function progressNotice(pi: ExtensionAPI): void {
 	});
 
 	pi.on("agent_settled", async () => {
+		if (running && !heartbeatSent && toolCount > 0) {
+			const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 100) / 10).toFixed(1);
+			notify(`✅ 任务结束：共 ${turnCount} 轮，工具调用 ${toolCount} 次（${seconds}s）`);
+		}
 		stop();
 	});
 

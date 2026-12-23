@@ -53,10 +53,32 @@ describe("progress-notice extension", () => {
 		expect(notices[0]).toMatch(/^✅ 第 1 轮完成：powershell · Get-ChildItem src Select-Object Name；edit · src\/config\.ts（2 处）/);
 		expect(notices[0]).toContain("grep · “extensions” src");
 		await handlers.get("agent_settled")?.({}, ctx);
+		expect(notices).toHaveLength(2);
+		expect(notices[1]).toMatch(/^✅ 任务结束：共 1 轮，工具调用 3 次（/);
 
 		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
 		await handlers.get("turn_end")?.({}, ctx);
-		expect(notices).toHaveLength(1);
+		expect(notices).toHaveLength(2);
+	});
+
+	it("短任务没发过心跳时，结束时补一条任务结束简报", async () => {
+		vi.useFakeTimers();
+		process.env.PI_QQBOT_PROGRESS_HEARTBEAT_SEC = "120";
+		const { handlers, notices, ctx } = setup();
+		await handlers.get("agent_start")?.({}, ctx);
+		await handlers.get("turn_start")?.({ turnIndex: 0, timestamp: Date.now() }, ctx);
+		await handlers.get("tool_execution_start")?.(
+			{ toolCallId: "t1", toolName: "powershell", args: { command: "Start-Sleep -Seconds 90" } },
+			ctx,
+		);
+		await handlers.get("tool_execution_end")?.({ toolCallId: "t1", toolName: "powershell" }, ctx);
+		await vi.advanceTimersByTimeAsync(90_000);
+		expect(notices).toHaveLength(0);
+		await handlers.get("turn_end")?.({}, ctx);
+		await handlers.get("agent_settled")?.({}, ctx);
+		expect(notices).toHaveLength(2);
+		expect(notices[0]).toMatch(/^✅ 第 1 轮完成：powershell · Start-Sleep -Seconds 90（90\.0s）$/);
+		expect(notices[1]).toBe("✅ 任务结束：共 1 轮，工具调用 1 次（90.0s）");
 	});
 
 	it("运行中静默超过心跳间隔才发一条仍在处理", async () => {
