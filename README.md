@@ -210,6 +210,18 @@ npm start                # 前台调试
 npm run dev              # watch 模式
 ```
 
+### Windows 登录自启
+
+Windows 没有 systemd/launchd，本仓库提供 Startup 文件夹方案（`windows/`）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\windows\install-startup.ps1
+powershell -ExecutionPolicy Bypass -File .\windows\store-secret.ps1   # AppSecret 存为 DPAPI 密文
+wscript.exe "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup\pi-qqbot-gateway.vbs"
+```
+
+`install-startup.ps1` 把 `run-qqbot.ps1`、`start-gateway.cmd` 复制到 `~/.pi/qqbot/`，把启动项 VBS 复制到 Startup 文件夹；`~/.pi/qqbot/pi-qqbot.json` 缺失时由 `windows/pi-qqbot.example.windows.json` 生成。启动链路：`pi-qqbot-gateway.vbs` → `start-gateway.cmd` → `run-qqbot.ps1` → `pi-qqbot run`，日志追加到 `~/.pi/qqbot/gateway.log`。
+
 ## 成员管理
 
 成员保存在 `<stateDir>/members.json`，**加人减人都不用改配置、不用重启**。
