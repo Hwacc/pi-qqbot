@@ -134,8 +134,8 @@ export default function progressNotice(pi: ExtensionAPI): void {
 	pi.on("turn_end", async (_event, ctx) => {
 		ctxRef = ctx as NotifyContext;
 		lastActivityAt = Date.now();
-		if (turnEntries.length === 0) return;
 		turnCount += 1;
+		if (turnEntries.length === 0) return;
 		const shown = turnEntries.slice(0, MAX_ENTRIES).map(({ name, detail }) => (detail ? `${name} · ${detail}` : name));
 		const rest = turnEntries.length - shown.length;
 		const breakdown = shown.join("；") + (rest > 0 ? `；… 另 ${rest} 次` : "");

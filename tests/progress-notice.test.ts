@@ -52,11 +52,16 @@ describe("progress-notice extension", () => {
 		expect(notices).toHaveLength(1);
 		expect(notices[0]).toMatch(/^✅ 第 1 轮完成：powershell · Get-ChildItem src Select-Object Name；edit · src\/config\.ts（2 处）/);
 		expect(notices[0]).toContain("grep · “extensions” src");
-		await handlers.get("agent_settled")?.({}, ctx);
-		expect(notices).toHaveLength(2);
-		expect(notices[1]).toMatch(/^✅ 任务结束：共 1 轮，工具调用 3 次（/);
 
 		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
+		await handlers.get("turn_end")?.({}, ctx);
+		expect(notices).toHaveLength(1);
+
+		await handlers.get("agent_settled")?.({}, ctx);
+		expect(notices).toHaveLength(2);
+		expect(notices[1]).toMatch(/^✅ 任务结束：共 2 轮，工具调用 3 次（/);
+
+		await handlers.get("turn_start")?.({ turnIndex: 2, timestamp: Date.now() }, ctx);
 		await handlers.get("turn_end")?.({}, ctx);
 		expect(notices).toHaveLength(2);
 	});
@@ -75,10 +80,12 @@ describe("progress-notice extension", () => {
 		await vi.advanceTimersByTimeAsync(90_000);
 		expect(notices).toHaveLength(0);
 		await handlers.get("turn_end")?.({}, ctx);
+		await handlers.get("turn_start")?.({ turnIndex: 1, timestamp: Date.now() }, ctx);
+		await handlers.get("turn_end")?.({}, ctx);
 		await handlers.get("agent_settled")?.({}, ctx);
 		expect(notices).toHaveLength(2);
 		expect(notices[0]).toMatch(/^✅ 第 1 轮完成：powershell · Start-Sleep -Seconds 90（90\.0s）$/);
-		expect(notices[1]).toBe("✅ 任务结束：共 1 轮，工具调用 1 次（90.0s）");
+		expect(notices[1]).toBe("✅ 任务结束：共 2 轮，工具调用 1 次（90.0s）");
 	});
 
 	it("运行中静默超过心跳间隔才发一条仍在处理", async () => {
